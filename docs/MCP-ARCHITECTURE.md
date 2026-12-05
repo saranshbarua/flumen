@@ -13,7 +13,7 @@ The primary constraints are:
 - no always-on daemon or TCP MCP endpoint;
 - Agent Access disabled by default;
 - Flumen remains the sole state and database authority;
-- all agent writes require Flumen-side confirmation;
+- all agent writes flow through Flumen (with optional per-write approval via **Ask before applying**);
 - existing timer, task, report, CSV, menu bar, hotkey, and update behavior must remain unchanged.
 
 ## ADR-001: Native Swift stdio MCP helper
