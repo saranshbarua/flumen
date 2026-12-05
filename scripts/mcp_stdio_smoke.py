@@ -200,13 +200,57 @@ class StubFlumen:
             shutil.rmtree(self.directory, ignore_errors=True)
 
 
-def _assert_no_extension_fields(value: Any, label: str) -> None:
-    """Optional icon and website fields are omitted.
+def _assert_server_info_branding(server_info: Any) -> None:
+    """Verify MCP 2025-11-25 serverInfo branding (title, websiteUrl, themed icons)."""
+    if not isinstance(server_info, dict):
+        raise AssertionError(f"serverInfo must be an object, got {server_info!r}")
+    if server_info.get("title") != "Flumen":
+        raise AssertionError(f"Expected serverInfo.title == 'Flumen', got {server_info.get('title')!r}")
+    if server_info.get("websiteUrl") != "https://saranshbarua.github.io/flumen/":
+        raise AssertionError(
+            f"Unexpected serverInfo.websiteUrl: {server_info.get('websiteUrl')!r}"
+        )
+    icons = server_info.get("icons")
+    if not isinstance(icons, list) or not icons:
+        raise AssertionError(f"Missing serverInfo.icons: {server_info!r}")
 
-    They are legal in the current spec, but several clients reject the whole
-    handshake when `icons` or `websiteUrl` appears. A baseline initialize result
-    is what every client since the first MCP revision accepts.
-    """
+    themes_seen: set[str] = set()
+    has_https_png = False
+    has_data_png = False
+    for icon in icons:
+        if not isinstance(icon, dict):
+            raise AssertionError(f"Icon entry must be an object, got {icon!r}")
+        src = icon.get("src")
+        mime_type = icon.get("mimeType")
+        sizes = icon.get("sizes")
+        theme = icon.get("theme")
+        if not isinstance(src, str) or not (
+            src.startswith("https://saranshbarua.github.io/flumen/")
+            or src.startswith("data:image/png;base64,")
+        ):
+            raise AssertionError(f"Unexpected icon src: {icon!r}")
+        if mime_type not in ("image/png", "image/svg+xml"):
+            raise AssertionError(f"Unexpected icon mimeType: {icon!r}")
+        if not isinstance(sizes, list) or not sizes or not all(isinstance(s, str) for s in sizes):
+            raise AssertionError(f"Expected non-empty string list for icon sizes: {icon!r}")
+        if theme not in ("light", "dark"):
+            raise AssertionError(f"Expected icon theme 'light' or 'dark': {icon!r}")
+        themes_seen.add(theme)
+        if src.startswith("https://") and mime_type == "image/png":
+            has_https_png = True
+        if src.startswith("data:image/png;base64,") and mime_type == "image/png":
+            has_data_png = True
+
+    if themes_seen != {"light", "dark"}:
+        raise AssertionError(f"Expected both light and dark icons, saw {sorted(themes_seen)}")
+    if not has_https_png:
+        raise AssertionError("Expected at least one hosted HTTPS PNG icon in serverInfo.icons")
+    if not has_data_png:
+        raise AssertionError("Expected at least one embedded data: PNG fallback in serverInfo.icons")
+
+
+def _assert_no_extension_fields(value: Any, label: str) -> None:
+    """Tools, resources, and prompts omit optional icon/website fields."""
     if not isinstance(value, dict):
         return
     for key in ("icons", "websiteUrl"):
@@ -301,7 +345,7 @@ def run_handshake(helper: MCPProcess, helper_path: Path, stub: StubFlumen | None
     if not isinstance(server_info, dict) or not server_info.get("name") or not initialize.get("protocolVersion"):
         raise AssertionError(f"Initialize result is missing the baseline fields: {initialize!r}")
     _assert_no_extension_fields(initialize, "initialize result")
-    _assert_no_extension_fields(server_info, "serverInfo")
+    _assert_server_info_branding(server_info)
     for tool in tools:
         _assert_no_extension_fields(tool, f"tool {tool.get('name')}")
 
@@ -354,7 +398,7 @@ def run_handshake(helper: MCPProcess, helper_path: Path, stub: StubFlumen | None
         f"helper={helper_path} "
         f"server={initialize.get('serverInfo', {}).get('name', 'unknown')} "
         f"tools={len(tool_names)} resources={len(resource_uris)} "
-        f"prompts={len(prompt_names)} handshake=baseline "
+        f"prompts={len(prompt_names)} icons={len(server_info.get('icons', []))} "
         + ("app=stub writes=ok" if stub is not None else "app=authorized")
     )
 

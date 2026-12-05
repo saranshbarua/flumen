@@ -6,7 +6,10 @@
 
 A beautiful, free focus timer for macOS. Lives in your menu bar, stores data locally, and stays out of your way. No bloat, no paywalls, no cloud.
 
-![Flumen for macOS](docs/assets/banner.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-hero-dark.png">
+  <img alt="Flumen: a focus timer with an analogue soul" src="docs/assets/readme-hero-light.png" width="800">
+</picture>
 
 ---
 
