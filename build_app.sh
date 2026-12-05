@@ -8,7 +8,7 @@ set -e
 
 # --- Configuration ---
 APP_NAME="Flumen"
-VERSION=$(grep '"version":' package.json | cut -d'"' -f4)
+VERSION="${FLUMEN_VERSION:-$(grep '"version":' package.json | cut -d'"' -f4)}"
 APP_BUNDLE="$APP_NAME.app"
 CONTENTS_DIR="$APP_BUNDLE/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
