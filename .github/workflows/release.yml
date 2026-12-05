@@ -2,19 +2,31 @@ name: Release
 
 on:
   push:
-    branches:
-      - main
     tags:
       - 'v*'
-  workflow_dispatch:
-
-concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Release git tag to build and publish (e.g. v2.5.0 or v2.5.0-staging.1)'
+        required: true
+        type: string
+      ref:
+        description: 'Git ref to check out (defaults to refs/tags/<tag>)'
+        required: false
+        type: string
+        default: ''
+      channel:
+        description: 'Release channel (staging or production); inferred from tag if omitted'
+        required: false
+        type: string
+        default: ''
 
 jobs:
   build:
     runs-on: macos-latest
+    concurrency:
+      group: release-${{ inputs.tag || github.ref }}
+      cancel-in-progress: false
     permissions:
       contents: write
 
@@ -22,8 +34,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
-          # Explicitly check out the ref that triggered the event (the tag)
-          ref: ${{ github.ref }}
+          ref: ${{ inputs.ref || (inputs.tag != '' && format('refs/tags/{0}', inputs.tag)) || github.ref }}
           fetch-depth: 0
 
       - name: Set up Node.js
@@ -32,8 +43,18 @@ jobs:
           node-version: '20'
           cache: 'npm'
 
+      - name: Cache SwiftPM packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            macos/Pomodoro/.build
+          key: spm-${{ runner.os }}-${{ hashFiles('macos/Pomodoro/Package.swift') }}
+          restore-keys: |
+            spm-${{ runner.os }}-
+
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Run frontend tests
         run: npm test -- --run
@@ -52,25 +73,63 @@ jobs:
         run: swift test --package-path macos/Pomodoro
 
       - name: Set Environment Variables
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          if [[ "${{ github.ref_name }}" == *"-staging"* ]]; then
-            echo "IS_STAGING=true" >> "$GITHUB_ENV"
-            echo "TARGET_BRANCH=staging" >> "$GITHUB_ENV"
-            echo "APPCAST_FILE=flumen-appcast-staging.xml" >> "$GITHUB_ENV"
-            echo "PRERELEASE=true" >> "$GITHUB_ENV"
-            echo "Detected staging release tag: ${{ github.ref_name }}"
+          RELEASE_TAG="${INPUT_TAG:-$GITHUB_REF_NAME}"
+          if [ -z "$RELEASE_TAG" ]; then
+            echo "❌ Error: could not resolve release tag."
+            exit 1
+          fi
+
+          RELEASE_VERSION="${RELEASE_TAG#v}"
+
+          if [ -n "$INPUT_CHANNEL" ]; then
+            case "$INPUT_CHANNEL" in
+              staging|production)
+                CHANNEL="$INPUT_CHANNEL"
+                ;;
+              *)
+                echo "❌ Error: invalid channel '$INPUT_CHANNEL' (expected staging or production)."
+                exit 1
+                ;;
+            esac
+          elif [[ "$RELEASE_TAG" == *"-staging"* ]]; then
+            CHANNEL="staging"
           else
-            echo "IS_STAGING=false" >> "$GITHUB_ENV"
-            echo "TARGET_BRANCH=main" >> "$GITHUB_ENV"
-            echo "APPCAST_FILE=flumen-appcast.xml" >> "$GITHUB_ENV"
-            echo "PRERELEASE=false" >> "$GITHUB_ENV"
-            echo "Detected production release tag/ref: ${{ github.ref_name }}"
+            CHANNEL="production"
+          fi
+
+          {
+            echo "RELEASE_TAG=$RELEASE_TAG"
+            echo "RELEASE_VERSION=$RELEASE_VERSION"
+          } >> "$GITHUB_ENV"
+
+          if [ "$CHANNEL" = "staging" ]; then
+            {
+              echo "IS_STAGING=true"
+              echo "TARGET_BRANCH=staging"
+              echo "APPCAST_FILE=flumen-appcast-staging.xml"
+              echo "PRERELEASE=true"
+            } >> "$GITHUB_ENV"
+            echo "Detected staging release tag: $RELEASE_TAG (version $RELEASE_VERSION)"
+          else
+            {
+              echo "IS_STAGING=false"
+              echo "TARGET_BRANCH=main"
+              echo "APPCAST_FILE=flumen-appcast.xml"
+              echo "PRERELEASE=false"
+            } >> "$GITHUB_ENV"
+            echo "Detected production release tag: $RELEASE_TAG (version $RELEASE_VERSION)"
           fi
 
       - name: Build App
         env:
           FLUMEN_SIGNING_IDENTITY: ${{ secrets.FLUMEN_SIGNING_IDENTITY }}
+          FLUMEN_VERSION: ${{ env.RELEASE_VERSION }}
         run: |
           chmod +x build_app.sh
           ./build_app.sh
@@ -88,7 +147,6 @@ jobs:
           npm run test:mcp
 
       - name: Notarize Developer ID build
-        if: startsWith(github.ref, 'refs/tags/')
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -110,7 +168,6 @@ jobs:
           ditto -c -k --keepParent Flumen.app Flumen_macOS_Universal.zip
 
       - name: Setup Sparkle Tools
-        if: startsWith(github.ref, 'refs/tags/')
         run: |
           set -euo pipefail
           # Keep generate_appcast aligned with the Sparkle release we historically ship tools from.
@@ -122,9 +179,9 @@ jobs:
           echo "$(pwd)/sparkle_tools/bin" >> "$GITHUB_PATH"
 
       - name: Sign and Generate Appcast
-        if: startsWith(github.ref, 'refs/tags/')
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
 
@@ -151,12 +208,16 @@ jobs:
           mkdir -p appcast_work
           cp Flumen_macOS_Universal.zip appcast_work/
 
-          # Re-use the existing feed when present so prior items are preserved/updated.
-          if [ -f "$APPCAST_FILE" ]; then
+          # Prefer the live feed from TARGET_BRANCH so staging tags cut from
+          # feature branches preserve prior items published to the staging branch.
+          if git fetch origin "$TARGET_BRANCH" && git show "origin/$TARGET_BRANCH:$APPCAST_FILE" > "appcast_work/$APPCAST_FILE" 2>/dev/null; then
+            echo "Loaded existing $APPCAST_FILE from origin/$TARGET_BRANCH"
+          elif [ -f "$APPCAST_FILE" ]; then
             cp "$APPCAST_FILE" "appcast_work/$APPCAST_FILE"
+            echo "Loaded existing $APPCAST_FILE from checked-out ref"
           fi
 
-          REPO_URL="https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/"
+          REPO_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/"
           echo "🌐 Generating signed $APPCAST_FILE..."
           echo "   download-url-prefix: $REPO_URL"
 
@@ -181,12 +242,11 @@ jobs:
           grep -q '<rss ' "$APPCAST_FILE"
           grep -q '<enclosure ' "$APPCAST_FILE"
           grep -q 'sparkle:edSignature=' "$APPCAST_FILE"
-          grep -q "releases/download/${{ github.ref_name }}/Flumen_macOS_Universal.zip" "$APPCAST_FILE"
+          grep -q "releases/download/${RELEASE_TAG}/Flumen_macOS_Universal.zip" "$APPCAST_FILE"
           echo "✅ $APPCAST_FILE generated and validated."
           head -n 40 "$APPCAST_FILE"
 
       - name: Commit Appcast
-        if: startsWith(github.ref, 'refs/tags/')
         run: |
           set -euo pipefail
 
@@ -237,9 +297,9 @@ jobs:
           fi
 
       - name: Create Release
-        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.RELEASE_TAG }}
           files: |
             Flumen_macOS_Universal.zip
             ${{ env.APPCAST_FILE }}
