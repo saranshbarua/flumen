@@ -246,7 +246,7 @@ const AgentAccessView: React.FC<AgentAccessViewProps> = ({ onBack }) => {
             </div>
 
             {status === 'off' && (
-              <p style={heroHelperStyle}>Let agents on this Mac read your focus data and propose changes you approve.</p>
+              <p style={heroHelperStyle}>Let agents on this Mac read your focus data and apply changes you allow.</p>
             )}
             {status === 'error' && statusError && <p style={{ ...heroHelperStyle, color: theme.colors.focus.primary }}>{statusError}</p>}
             {otherNames && <p style={heroHelperStyle}>{otherNames}</p>}
@@ -338,7 +338,7 @@ const AgentAccessView: React.FC<AgentAccessViewProps> = ({ onBack }) => {
                   <h3 id="agent-consent-title" style={consentTitleStyle}>Let agents work with Flumen</h3>
                   <ul style={consentListStyle}>
                     <li>Read your tasks, sessions, and reports</li>
-                    <li>Propose changes you approve</li>
+                    <li>Propose changes; you choose whether to approve each one</li>
                     <li>Stays on this Mac. No account.</li>
                   </ul>
                   <div style={consentActionsStyle}>

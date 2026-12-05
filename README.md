@@ -37,6 +37,9 @@ To install and run the app:
 - **Global Shortcuts**: Toggle visibility from anywhere with `⌥⇧P` (Option+Shift+P).
 - **Space-Aware**: The timer follows you across Mission Control spaces automatically.
 
+### Agent Access (MCP)
+Optional local agent integration: a bundled `flumen-mcp` stdio helper talks to the open Flumen app. Agent Access is **off by default**; turning it on runs a consent screen, and you can use **Ask before applying** to require approval for each write. Setup steps and client examples: [docs/MCP-SETUP.md](docs/MCP-SETUP.md).
+
 ### Integrated Analytics & Tasks
 - **Task Focused**: A slide-up "Task Shelf" to manage your session goals without distraction.
 - **Project Tagging**: Categorize your focus sessions with project-level tags to see where your time goes.

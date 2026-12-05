@@ -54,7 +54,7 @@ describe('AgentAccessView', () => {
     emit('agentConnectionStatus', { status: 'ready', enabled: true, connections: [] });
     emit('agentAccessSettings', { enabled: false });
     expect(screen.getByText('Off')).toBeTruthy();
-    expect(screen.getByText(/read your focus data and propose changes you approve/)).toBeTruthy();
+    expect(screen.getByText(/read your focus data and apply changes you allow/)).toBeTruthy();
   });
 
   it('names the connected agent and offers Disconnect without a separate list', () => {

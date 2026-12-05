@@ -82,26 +82,30 @@ Live timer commands are forwarded to the current Zustand source of truth through
 - Compound commands revalidate state after approval and commit all-or-nothing.
 - App-unavailable errors are expected behavior, not an offline fallback.
 
-## ADR-004: Flumen-side confirmation is mandatory
+## ADR-004: Flumen controls every write
 
 ### Decision
 
-Read operations may execute when Agent Access is enabled. Every mutation requires Allow Proposals plus explicit approval presented by Flumen.
+Read operations may execute when Agent Access is enabled. Every mutation goes through Flumen’s coordinator and domain services—never direct database access from the helper or client.
 
-MCP-host approval and elicitation may improve the experience, but neither replaces Flumen approval.
+When **Ask before applying** is on (`allowProposals` / `approvalsRequired` in `get_server_status`), Flumen shows an approval card and waits up to the configured window before applying or expiring the proposal. When it is off, Flumen still validates the write, then applies it immediately and marks the result with `autoApplied`.
+
+MCP-host approval and elicitation may improve the experience, but they do not replace Flumen’s validation or approval UI.
 
 ### Reasons
 
 - MCP hosts may offer permissive or fully automatic run modes.
 - Agent text claiming the user approved something is not authoritative.
 - Focus history is personal and corrections affect future reports and estimates.
+- Some users want faster agent workflows without giving up Flumen-side validation.
 
 ### Consequences
 
-- Write calls may wait for approval, decline, cancellation, or timeout.
+- With approvals on, write calls may wait for approval, decline, cancellation, or timeout.
+- With approvals off, writes commit as soon as validation passes (no approval card).
 - Pending proposals are non-mutating and expire.
-- The app revalidates current state after approval.
-- App closure, permission revocation, stale state, or timeout produces no write.
+- The app revalidates current state before applying (with or without a card).
+- App closure, stale state, or timeout can still prevent a write.
 
 ## ADR-005: No client picker or automatic configuration editing
 
