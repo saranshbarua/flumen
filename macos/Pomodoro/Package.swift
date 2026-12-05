@@ -42,8 +42,9 @@ let package = Package(
             resources: [
                 .copy("dist"),
                 .process("click.mp3"),
-                .process("MenuBarIcon.png"),
-                .process("MenuBarIcon@2x.png")
+                .process("FlumenMenu18Template.png"),
+                .process("FlumenMenu18Template@2x.png"),
+                .process("FlumenMenu18Template@3x.png")
             ],
             // AppKit/WKWebView UI remains on Swift 5 concurrency until fully audited.
             // IPC/Core/MCP targets use Swift 6.

@@ -106,10 +106,10 @@ h1, h2, h3 {
     flex-shrink: 0;
 }
 
-.logo-icon {
-    width: 24px;
-    height: 24px;
-    object-fit: contain;
+.logo-lockup {
+    height: 44px;
+    width: auto;
+    display: block;
 }
 
 .nav-links {
@@ -800,9 +800,8 @@ section {
         font-size: 16px;
     }
 
-    .logo-icon {
-        width: 22px;
-        height: 22px;
+    .logo-lockup {
+        height: 36px;
     }
 
     .hero {
