@@ -187,15 +187,39 @@ public final class AppRepository: @unchecked Sendable {
         }
     }
 
-    public func checkActivity(id: String, expectedRevision: Int, projectId: String?) throws {
+    public func checkActivity(
+        id: String,
+        expectedRevision: Int,
+        duration: Int? = nil,
+        timestamp: Date? = nil,
+        title: String? = nil,
+        projectId: String?
+    ) throws {
+        if let title {
+            _ = try validatedTitle(title)
+        }
         try database.dbPool.read { db in
-            guard let revision = try Int.fetchOne(db, sql: "SELECT revision FROM session_logs WHERE id = ?", arguments: [id]) else {
+            guard let current = try Row.fetchOne(db, sql: "SELECT * FROM session_logs WHERE id = ?", arguments: [id]) else {
                 throw notFound("activity", id)
             }
+            let revision: Int = current["revision"]
             guard revision == expectedRevision else {
                 throw conflict("Activity was changed since you read it. Read it again for the current revision.", currentRevision: revision)
             }
             try ensureProject(projectId, in: db)
+            let newDuration = duration ?? (current["duration_seconds"] as Int)
+            let newTimestamp = timestamp ?? (current["timestamp"] as Date)
+            let newTitle = title ?? (current["task_title"] as String?)
+            let newProject = projectId ?? (current["project_id"] as String?)
+            try validateActivityWindow(duration: newDuration, start: newTimestamp, now: Date())
+            try ensureNoOverlap(
+                start: newTimestamp,
+                duration: newDuration,
+                taskTitle: newTitle,
+                projectId: newProject,
+                excludingId: id,
+                in: db
+            )
         }
     }
 
@@ -499,14 +523,6 @@ public final class AppRepository: @unchecked Sendable {
                 throw conflict("Activity was changed after approval.", currentRevision: revision)
             }
             try ensureProject(projectId, in: db)
-            let prior = activityDictionary(current)
-            let priorData = try JSONSerialization.data(withJSONObject: prior)
-            let priorJSON = String(decoding: priorData, as: UTF8.self)
-            try db.execute(sql: """
-                INSERT INTO activity_revisions
-                (activity_id, revision, changed_at, source_client, reason, prior_values)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """, arguments: [id, revision, Date(), sourceClient, reason, priorJSON])
             let newDuration = duration ?? (current["duration_seconds"] as Int)
             let newTimestamp = timestamp ?? (current["timestamp"] as Date)
             let newTitle: String?
@@ -516,6 +532,23 @@ public final class AppRepository: @unchecked Sendable {
                 newTitle = current["task_title"] as String?
             }
             let newProject = projectId ?? (current["project_id"] as String?)
+            try validateActivityWindow(duration: newDuration, start: newTimestamp, now: Date())
+            try ensureNoOverlap(
+                start: newTimestamp,
+                duration: newDuration,
+                taskTitle: newTitle,
+                projectId: newProject,
+                excludingId: id,
+                in: db
+            )
+            let prior = activityDictionary(current)
+            let priorData = try JSONSerialization.data(withJSONObject: prior)
+            let priorJSON = String(decoding: priorData, as: UTF8.self)
+            try db.execute(sql: """
+                INSERT INTO activity_revisions
+                (activity_id, revision, changed_at, source_client, reason, prior_values)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, arguments: [id, revision, Date(), sourceClient, reason, priorJSON])
             try db.execute(sql: """
                 UPDATE session_logs SET duration_seconds = ?, timestamp = ?, task_title = ?, project_id = ?,
                     timezone_offset = ?, revision = revision + 1
@@ -531,7 +564,7 @@ public final class AppRepository: @unchecked Sendable {
     public func reports() throws -> [String: Any] {
         try database.dbPool.read { db in
             let daily = try Row.fetchAll(db, sql: """
-                SELECT DATE(timestamp, '+' || timezone_offset || ' minutes') date,
+                SELECT DATE(timestamp, printf('%+d minutes', timezone_offset)) date,
                        SUM(duration_seconds) / 3600.0 hours
                 FROM session_logs WHERE timestamp >= DATETIME('now', '-60 days')
                 GROUP BY date ORDER BY date
@@ -547,12 +580,20 @@ public final class AppRepository: @unchecked Sendable {
             let total = try Int.fetchOne(db, sql: "SELECT COALESCE(SUM(duration_seconds), 0) FROM session_logs") ?? 0
             let cycles = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM session_logs WHERE is_completion = 1") ?? 0
             let dateRows = try String.fetchAll(db, sql: """
-                SELECT DISTINCT DATE(timestamp, '+' || timezone_offset || ' minutes')
-                FROM session_logs ORDER BY 1 DESC
+                SELECT DISTINCT DATE(timestamp, printf('%+d minutes', timezone_offset))
+                FROM session_logs
+                WHERE DATE(timestamp, printf('%+d minutes', timezone_offset)) IS NOT NULL
+                ORDER BY 1 DESC
                 """)
             return [
-                "dailyStats": daily.map { ["date": $0["date"] as String, "hours": $0["hours"] as Double] },
-                "projectDistribution": projects.map { ["name": $0["name"] as String, "value": $0["value"] as Double] },
+                "dailyStats": daily.compactMap { row -> [String: Any]? in
+                    guard let date = row["date"] as String?, let hours = row["hours"] as Double? else { return nil }
+                    return ["date": date, "hours": hours]
+                },
+                "projectDistribution": projects.compactMap { row -> [String: Any]? in
+                    guard let name = row["name"] as String?, let value = row["value"] as Double? else { return nil }
+                    return ["name": name, "value": value]
+                },
                 "totalFocusTime": total,
                 "totalSessions": cycles,
                 "taskBreakdown": breakdown,
@@ -640,14 +681,27 @@ private func ensureActivityReferences(taskId: String?, projectId: String?, in db
 
 /// Durations are capped at 24h, so only rows starting in the prior day can overlap.
 /// The lower bound keeps this an indexed range scan instead of a full-history filter.
-private func ensureNoOverlap(start: Date, duration: Int, taskTitle: String?, projectId: String?, in db: Database) throws {
+private func ensureNoOverlap(
+    start: Date,
+    duration: Int,
+    taskTitle: String?,
+    projectId: String?,
+    excludingId: String? = nil,
+    in db: Database
+) throws {
     let end = start.addingTimeInterval(TimeInterval(duration))
-    let overlaps = try Row.fetchAll(db, sql: """
+    var sql = """
         SELECT * FROM session_logs
         WHERE timestamp < ? AND timestamp > ?
           AND DATETIME(timestamp, '+' || duration_seconds || ' seconds') > ?
-        LIMIT 10
-        """, arguments: [end, start.addingTimeInterval(-86_400), start])
+        """
+    var arguments: StatementArguments = [end, start.addingTimeInterval(-86_400), start]
+    if let excludingId {
+        sql += " AND id != ?"
+        arguments += [excludingId]
+    }
+    sql += " LIMIT 10"
+    let overlaps = try Row.fetchAll(db, sql: sql, arguments: arguments)
     if let exact = overlaps.first(where: {
         let existingStart: Date = $0["timestamp"]
         let existingDuration: Int = $0["duration_seconds"]
@@ -753,7 +807,7 @@ private func fetchReportBreakdown(_ db: Database) throws -> [[String: Any]] {
                SUM(l.duration_seconds) AS duration,
                COALESCE(MAX(t.estimated_pomos), MAX(l.estimated_pomos), 1) AS estimated_pomos,
                AVG(l.snapshot_focus_duration) AS avg_snapshot_duration,
-               MAX(DATE(l.timestamp, '+' || l.timezone_offset || ' minutes')) AS last_active
+               MAX(DATE(l.timestamp, printf('%+d minutes', l.timezone_offset))) AS last_active
         FROM session_logs l
         LEFT JOIN tasks t ON l.task_id = t.id
         LEFT JOIN projects p ON l.project_id = p.id
@@ -766,14 +820,22 @@ private func fetchReportBreakdown(_ db: Database) throws -> [[String: Any]] {
                       ELSE '' END
         ORDER BY MAX(l.timestamp) DESC
         """)
-    return rows.map {
-        [
-            "title": $0["title"] as String,
-            "tag": $0["tag"] as String,
-            "duration": $0["duration"] as Int,
-            "estimatedPomos": $0["estimated_pomos"] as Int,
-            "avgSnapshotDuration": $0["avg_snapshot_duration"] as Double,
-            "date": $0["last_active"] as String
+    return rows.compactMap { row -> [String: Any]? in
+        guard let title = row["title"] as String?,
+              let tag = row["tag"] as String?,
+              let duration = row["duration"] as Int?,
+              let estimatedPomos = row["estimated_pomos"] as Int?,
+              let avgSnapshotDuration = row["avg_snapshot_duration"] as Double?,
+              let date = row["last_active"] as String? else {
+            return nil
+        }
+        return [
+            "title": title,
+            "tag": tag,
+            "duration": duration,
+            "estimatedPomos": estimatedPomos,
+            "avgSnapshotDuration": avgSnapshotDuration,
+            "date": date
         ]
     }
 }

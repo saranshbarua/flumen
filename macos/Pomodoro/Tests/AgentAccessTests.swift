@@ -294,6 +294,73 @@ final class AgentRepositoryTests: XCTestCase {
         }
     }
 
+    func testCheckActivityPreflightRejectsOverlapFutureAndInvalidTitle() throws {
+        let base = Date().addingTimeInterval(-7200)
+        let first = try logManual(title: "First", at: base, duration: 1200)
+        _ = try logManual(title: "Second", at: base.addingTimeInterval(1800), duration: 1200)
+        let firstId = try XCTUnwrap(first["id"] as? String)
+
+        // Overlap with Second
+        XCTAssertThrowsError(try repository.checkActivity(
+            id: firstId,
+            expectedRevision: 1,
+            duration: 2400,
+            timestamp: base,
+            title: nil,
+            projectId: nil
+        )) { error in
+            XCTAssertEqual((error as? IPCStructuredError)?.code, "activity_overlap")
+        }
+
+        // Future timestamp
+        XCTAssertThrowsError(try repository.checkActivity(
+            id: firstId,
+            expectedRevision: 1,
+            duration: 600,
+            timestamp: Date().addingTimeInterval(3600),
+            title: nil,
+            projectId: nil
+        )) { error in
+            XCTAssertEqual((error as? IPCStructuredError)?.code, "validation_error")
+        }
+
+        // Blank title
+        XCTAssertThrowsError(try repository.checkActivity(
+            id: firstId,
+            expectedRevision: 1,
+            duration: nil,
+            timestamp: nil,
+            title: "   ",
+            projectId: nil
+        )) { error in
+            XCTAssertEqual((error as? IPCStructuredError)?.code, "validation_error")
+        }
+
+        // Valid self-adjustment
+        XCTAssertNoThrow(try repository.checkActivity(
+            id: firstId,
+            expectedRevision: 1,
+            duration: 1500,
+            timestamp: base.addingTimeInterval(60),
+            title: "First updated",
+            projectId: nil
+        ))
+    }
+
+    func testOptionalDateParserRejectsMalformedStartedAt() throws {
+        XCTAssertNil(try AgentParameterParser.parseOptionalDate(nil, name: "startedAt"))
+        XCTAssertNil(try AgentParameterParser.parseOptionalDate(.null, name: "startedAt"))
+        XCTAssertNotNil(try AgentParameterParser.parseOptionalDate(.string("2026-07-20T12:00:00Z"), name: "startedAt"))
+        XCTAssertNotNil(try AgentParameterParser.parseOptionalDate(.string("2026-07-20T12:00:00.250Z"), name: "startedAt"))
+
+        XCTAssertThrowsError(try AgentParameterParser.parseOptionalDate(.string("not-a-date"), name: "startedAt")) { error in
+            XCTAssertEqual((error as? IPCStructuredError)?.code, "validation_error")
+        }
+        XCTAssertThrowsError(try AgentParameterParser.parseOptionalDate(.number(12345), name: "startedAt")) { error in
+            XCTAssertEqual((error as? IPCStructuredError)?.code, "validation_error")
+        }
+    }
+
     @discardableResult
     private func logManual(title: String, at timestamp: Date, duration: Int) throws -> [String: Any] {
         try repository.logActivity(

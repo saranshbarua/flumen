@@ -155,7 +155,11 @@ export const usePomodoroStore = create<PomodoroStore>((set, get) => ({
           false,
           context?.projectId,
           context?.estimatedPomos,
-          context?.snapshotFocusDuration
+          context?.snapshotFocusDuration,
+          {
+            startedAt: now - elapsedSinceLastLog * 1000,
+            endedAt: now,
+          }
         );
       }
     }
@@ -220,7 +224,11 @@ export const usePomodoroStore = create<PomodoroStore>((set, get) => ({
           false,
           context?.projectId,
           context?.estimatedPomos,
-          context?.snapshotFocusDuration
+          context?.snapshotFocusDuration,
+          {
+            startedAt: now - elapsedSinceLastLog * 1000,
+            endedAt: now,
+          }
         );
         
         set({ lastLoggedSeconds: nextTimer.remainingSeconds });
@@ -283,15 +291,21 @@ export const usePomodoroStore = create<PomodoroStore>((set, get) => ({
       }
 
       // Expert Fix: Always use context for session completion logs
+      const completedAt = Date.now() - overflowMs;
+      const durationToLog = Math.max(0, remainingToLog);
       useStatsStore.getState().logActivity(
-        Math.max(0, remainingToLog), 
+        durationToLog, 
         context?.id || null, 
         context?.title || null,
         context?.tag || null,
         true, // Mark as completion
         context?.projectId,
         context?.estimatedPomos,
-        context?.snapshotFocusDuration
+        context?.snapshotFocusDuration,
+        {
+          startedAt: completedAt - durationToLog * 1000,
+          endedAt: completedAt,
+        }
       );
 
       if (context?.id) {

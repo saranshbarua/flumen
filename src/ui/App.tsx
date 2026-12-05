@@ -280,13 +280,18 @@ const App: React.FC = () => {
   // Local keyboard shortcuts (Space for start/pause, Esc for hide, Cmd+Shift+P for pin)
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      // Don't trigger if user is typing in an input or textarea
-      const target = event.target as HTMLElement;
-      const isInput = target.tagName === 'INPUT' || 
-                      target.tagName === 'TEXTAREA' || 
-                      target.isContentEditable;
-      
-      if (isInput) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+
+      // Don't trigger if user is interacting with a form control or button
+      const target = event.target as HTMLElement | null;
+      const tagName = target?.tagName;
+      const isInteractive = tagName === 'INPUT' ||
+                            tagName === 'TEXTAREA' ||
+                            tagName === 'SELECT' ||
+                            tagName === 'BUTTON' ||
+                            Boolean(target?.isContentEditable);
+
+      if (isInteractive) return;
 
       // Cmd+Shift+P to toggle pin
       if (event.code === 'KeyP' && event.metaKey && event.shiftKey) {

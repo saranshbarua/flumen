@@ -45,6 +45,30 @@ public enum AgentAccessErrors {
     }
 }
 
+public enum AgentParameterParser {
+    public static func parseDate(_ value: JSONValue?, name: String) throws -> Date {
+        guard let value, value != .null else {
+            throw IPCStructuredError(code: "validation_error", message: "\(name) is required.")
+        }
+        guard let raw = value.stringValue else {
+            throw IPCStructuredError(code: "validation_error", message: "\(name) must be an ISO-8601 timestamp.")
+        }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = formatter.date(from: raw) { return date }
+        formatter.formatOptions = [.withInternetDateTime]
+        guard let date = formatter.date(from: raw) else {
+            throw IPCStructuredError(code: "validation_error", message: "\(name) must be an ISO-8601 timestamp.")
+        }
+        return date
+    }
+
+    public static func parseOptionalDate(_ value: JSONValue?, name: String) throws -> Date? {
+        guard let value, value != .null else { return nil }
+        return try parseDate(value, name: name)
+    }
+}
+
 /// Coalesces concurrent requests that share an idempotency key, so one key opens one proposal.
 public final class InFlightRequests: @unchecked Sendable {
     private struct Entry {

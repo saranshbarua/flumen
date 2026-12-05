@@ -4,6 +4,7 @@ import AudioToolbox
 import AppKit
 import UniformTypeIdentifiers
 import FlumenCore
+import FlumenIPC
 
 class Bridge: NSObject, WKScriptMessageHandler {
     weak var windowController: WindowController?
@@ -94,6 +95,7 @@ class Bridge: NSObject, WKScriptMessageHandler {
                 incrementTaskPomos(id: id)
             }
         case "db_logActivity":
+            let requestId = body["requestId"] as? String
             if let duration = body["duration"] as? Int {
                 logActivity(
                     duration: duration,
@@ -104,8 +106,16 @@ class Bridge: NSObject, WKScriptMessageHandler {
                     estimatedPomos: body["estimatedPomos"] as? Int ?? 1,
                     snapshotFocusDuration: body["snapshotFocusDuration"] as? Int ?? 1500,
                     isCompletion: body["isCompletion"] as? Bool ?? false,
-                    provenance: body["provenance"] as? [String: Any]
+                    provenance: body["provenance"] as? [String: Any],
+                    requestId: requestId
                 )
+            } else if let requestId {
+                sendToJS(action: "db_logActivityResult", data: [
+                    "requestId": requestId,
+                    "success": false,
+                    "code": "validation_error",
+                    "error": "Duration must be a whole number of seconds."
+                ])
             }
         case "db_getProjects":
             getProjects()
@@ -282,7 +292,8 @@ class Bridge: NSObject, WKScriptMessageHandler {
         estimatedPomos: Int,
         snapshotFocusDuration: Int,
         isCompletion: Bool,
-        provenance: [String: Any]?
+        provenance: [String: Any]?,
+        requestId: String? = nil
     ) {
         do {
             let source = provenance?["source"] as? String
@@ -296,6 +307,8 @@ class Bridge: NSObject, WKScriptMessageHandler {
                 timestamp = Date(timeIntervalSince1970: startedAt / 1000)
             } else if let startedAt = provenance?["startedAt"] as? Int {
                 timestamp = Date(timeIntervalSince1970: Double(startedAt) / 1000)
+            } else if source == "timer" {
+                timestamp = Date().addingTimeInterval(TimeInterval(-max(0, duration)))
             } else {
                 timestamp = Date()
             }
@@ -316,8 +329,36 @@ class Bridge: NSObject, WKScriptMessageHandler {
                 externalReference: provenance?["externalReference"] as? String,
                 idempotencyKey: provenance?["idempotencyKey"] as? String
             )
+
+            if source == "manual" || requestId != nil {
+                getReports()
+            }
+            if let requestId {
+                sendToJS(action: "db_logActivityResult", data: [
+                    "requestId": requestId,
+                    "success": true
+                ])
+            }
+        } catch let error as IPCStructuredError {
+            print("Bridge: db_logActivity failed: \(error)")
+            if let requestId {
+                sendToJS(action: "db_logActivityResult", data: [
+                    "requestId": requestId,
+                    "success": false,
+                    "code": error.code,
+                    "error": error.message
+                ])
+            }
         } catch {
             print("Bridge: db_logActivity failed: \(error)")
+            if let requestId {
+                sendToJS(action: "db_logActivityResult", data: [
+                    "requestId": requestId,
+                    "success": false,
+                    "code": "internal_error",
+                    "error": error.localizedDescription
+                ])
+            }
         }
     }
 

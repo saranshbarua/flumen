@@ -347,27 +347,46 @@ const ReportsView: React.FC<ReportsViewProps> = ({ onClose }) => {
           color: 'white', 
           letterSpacing: '-0.03em',
         }}>Reports</h3>
-        <button 
-          onClick={onClose}
-          aria-label="Close Reports"
-          style={{ 
-            background: 'rgba(255, 255, 255, 0.08)', 
-            border: 'none', 
-            color: 'white',
-            cursor: 'pointer',
-            padding: '8px',
-            borderRadius: '50%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            transition: 'all 0.2s ease'
-          }}
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <button
+            type="button"
+            onClick={() => setShowLogTime(true)}
+            style={headerLogTimeButtonStyle}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = 'rgba(255, 255, 255, 0.14)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = 'rgba(255, 255, 255, 0.08)';
+            }}
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            Log time
+          </button>
+          <button 
+            onClick={onClose}
+            aria-label="Close Reports"
+            style={{ 
+              background: 'rgba(255, 255, 255, 0.08)', 
+              border: 'none', 
+              color: 'white',
+              cursor: 'pointer',
+              padding: '8px',
+              borderRadius: '50%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              transition: 'all 0.2s ease'
+            }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
       </div>
 
       {/* Scrollable Content */}
@@ -612,19 +631,6 @@ const ReportsView: React.FC<ReportsViewProps> = ({ onClose }) => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingRight: '4px', gap: 12 }}>
           <h4 style={sectionHeaderStyle}>Task Breakdown</h4>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-            <button
-              type="button"
-              onClick={() => setShowLogTime(true)}
-              style={logTimeActionStyle}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.color = 'rgba(255, 255, 255, 0.85)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.color = 'rgba(255, 255, 255, 0.45)';
-              }}
-            >
-              Log time
-            </button>
             <button 
               onClick={handleExport}
               disabled={exportStatus === 'exporting'}
@@ -908,19 +914,22 @@ const sectionHeaderStyle: React.CSSProperties = {
   paddingLeft: '4px'
 };
 
-/** Quiet section CTA — readable, not competing with charts or Export utility. */
-const logTimeActionStyle: React.CSSProperties = {
-  background: 'transparent',
-  border: 'none',
-  padding: '2px 0',
-  color: 'rgba(255, 255, 255, 0.45)',
-  fontSize: '11px',
+const headerLogTimeButtonStyle: React.CSSProperties = {
+  background: 'rgba(255, 255, 255, 0.08)',
+  border: '1px solid rgba(255, 255, 255, 0.08)',
+  padding: '0 12px',
+  height: '32px',
+  borderRadius: theme.radii.pill,
+  color: theme.colors.text.primary,
+  fontSize: '12px',
   fontWeight: 600,
   letterSpacing: '-0.01em',
   cursor: 'pointer',
-  transition: 'color 0.15s ease',
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '5px',
+  transition: 'background 0.2s ease',
   fontFamily: theme.fonts.display,
-  outline: 'none',
 };
 
 const emptyLogTimeHintStyle: React.CSSProperties = {
