@@ -3,6 +3,14 @@
     <channel>
         <title>Flumen</title>
         <item>
+            <title>2.5.0-staging.2</title>
+            <pubDate>Sat, 05 Dec 2026 08:39:03 +0000</pubDate>
+            <sparkle:version>20261205.083853</sparkle:version>
+            <sparkle:shortVersionString>2.5.0-staging.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>10.13</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/saranshbarua/flumen/releases/download/v2.5.0-staging.2/Flumen_macOS_Universal.zip" length="9675491" type="application/octet-stream" sparkle:edSignature="nMhCrMhf686jNuPmlstAQTLnsA+bScOTrdENBDrqcb/HP7QcJRrnoTWU8RdiCB+NZBeqiKGYWiSGZNKbsp9ZAQ=="/>
+        </item>
+        <item>
             <title>2.0.0-staging.10</title>
             <pubDate>Tue, 21 Jul 2026 06:40:12 +0000</pubDate>
             <sparkle:version>20260721.064007</sparkle:version>
@@ -17,14 +25,6 @@
             <sparkle:shortVersionString>2.0.0-staging.9</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>10.13</sparkle:minimumSystemVersion>
             <enclosure url="https://github.com/saranshbarua/flumen/releases/download/v2.0.0-staging.9/Flumen_macOS_Universal.zip" length="12843465" type="application/octet-stream" sparkle:edSignature="KBO8W2YfZUF4Ekm1Q+rJ+L9j8eI4+SaHQNYRSAbnlVl2qP/SYRAhpIuN/s7v7G2+J9fSkOZzz2/xWzytmMzqCQ=="/>
-        </item>
-        <item>
-            <title>2.0.0-staging.4</title>
-            <pubDate>Thu, 05 Feb 2026 16:45:15 +0000</pubDate>
-            <sparkle:version>20260205.164511</sparkle:version>
-            <sparkle:shortVersionString>2.0.0-staging.4</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>10.13</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/saranshbarua/pomodoro/releases/download/v2.0.0-staging.4/Flumen_macOS_Universal.zip" length="7529224" type="application/octet-stream" sparkle:edSignature="LaFyXs8AIi9J6XaE3qz6nbu9ZZNyMnGUP5AU3jXy+MTJz/tkPBgJM1KaHssjBcdCGdlzvnOKCqRTfj9XZkUYCg=="/>
         </item>
     </channel>
 </rss>
