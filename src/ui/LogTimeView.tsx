@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Project, Task, useTaskStore } from '../state/taskStore';
 import { useStatsStore } from '../state/statsStore';
+import { usePomodoroStore } from '../state/pomodoroStore';
 import { theme } from './theme';
 
 export type ManualTimeMode = 'duration' | 'interval';
@@ -23,15 +24,16 @@ export const validateManualTime = (draft: ManualTimeDraft, now = Date.now()): Ma
   if (!draft.title.trim()) return { ok: false, message: 'Add a title for this work.' };
 
   if (draft.mode === 'duration') {
-    const minutes = draft.durationMinutes ?? 0;
+    const minutes = draft.durationMinutes ?? Number.NaN;
     if (!Number.isFinite(minutes) || minutes < 1 || minutes > 1440) {
       return { ok: false, message: 'Duration must be between 1 minute and 24 hours.' };
     }
     const endedAt = Math.min(draft.endedAt ?? now, now);
+    const durationSeconds = Math.round(minutes * 60);
     return {
       ok: true,
-      durationSeconds: Math.round(minutes * 60),
-      startedAt: endedAt - Math.round(minutes * 60 * 1000),
+      durationSeconds,
+      startedAt: endedAt - durationSeconds * 1000,
       endedAt,
     };
   }
@@ -42,9 +44,11 @@ export const validateManualTime = (draft: ManualTimeDraft, now = Date.now()): Ma
     return { ok: false, message: 'A manual entry cannot exceed 24 hours.' };
   }
   if (draft.endedAt > now + 60_000) return { ok: false, message: 'Manual time cannot end in the future.' };
+  const durationSeconds = Math.round((draft.endedAt - draft.startedAt) / 1000);
+  if (durationSeconds < 1) return { ok: false, message: 'End time must be after start time.' };
   return {
     ok: true,
-    durationSeconds: Math.round((draft.endedAt - draft.startedAt) / 1000),
+    durationSeconds,
     startedAt: draft.startedAt,
     endedAt: draft.endedAt,
   };
@@ -55,60 +59,140 @@ const toLocalInput = (date: Date) => {
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 };
 
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 interface LogTimeViewProps {
   onClose: () => void;
 }
 
 const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
   const { tasks, projects } = useTaskStore();
-  const logActivity = useStatsStore((state) => state.logActivity);
+  const logManualActivity = useStatsStore((state) => state.logManualActivity);
+  const focusDuration = usePomodoroStore((state) => state.config.focusDuration);
+
   const [mode, setMode] = useState<ManualTimeMode>('duration');
   const [title, setTitle] = useState('');
-  const [durationMinutes, setDurationMinutes] = useState(30);
+  const [durationInput, setDurationInput] = useState('30');
   const [taskId, setTaskId] = useState('');
   const [projectId, setProjectId] = useState('');
-  const [startValue, setStartValue] = useState(toLocalInput(new Date(Date.now() - 30 * 60_000)));
-  const [endValue, setEndValue] = useState(toLocalInput(new Date()));
-  const [error, setError] = useState('');
+  const [startValue, setStartValue] = useState(() => toLocalInput(new Date(Date.now() - 30 * 60_000)));
+  const [endValue, setEndValue] = useState(() => toLocalInput(new Date()));
+  const [hasInteracted, setHasInteracted] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  const mountedRef = useRef(true);
+  const closeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    titleInputRef.current?.focus();
+
+    return () => {
+      mountedRef.current = false;
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+      if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === 'function') {
+        previouslyFocused.focus();
+      }
+    };
+  }, []);
 
   const task = tasks.find((candidate) => candidate.id === taskId);
   const project = projects.find((candidate) => candidate.id === (task?.projectId || projectId));
-  const validation = useMemo(() => validateManualTime({
-    mode,
-    title,
-    durationMinutes,
-    startedAt: startValue ? new Date(startValue).getTime() : undefined,
-    endedAt: endValue ? new Date(endValue).getTime() : undefined,
-    task,
-    project,
-  }), [mode, title, durationMinutes, startValue, endValue, task, project]);
+  const parsedDuration = durationInput.trim() === '' ? Number.NaN : Number(durationInput);
 
-  const submit = (event: React.FormEvent) => {
+  const validation = useMemo(
+    () =>
+      validateManualTime({
+        mode,
+        title,
+        durationMinutes: parsedDuration,
+        startedAt: startValue ? new Date(startValue).getTime() : undefined,
+        endedAt: endValue ? new Date(endValue).getTime() : undefined,
+        task,
+        project,
+      }),
+    [mode, title, parsedDuration, startValue, endValue, task, project]
+  );
+
+  const displayedError = submitError || (hasInteracted && !validation.ok ? validation.message : '');
+
+  const markEdited = () => {
+    setHasInteracted(true);
+    setSubmitError('');
+  };
+
+  const handleTaskChange = (nextTaskId: string) => {
+    markEdited();
+    setTaskId(nextTaskId);
+    if (nextTaskId) {
+      setProjectId('');
+      const selected = tasks.find((candidate) => candidate.id === nextTaskId);
+      if (selected && !title.trim()) {
+        setTitle(selected.title);
+      }
+    }
+  };
+
+  const handleDialogKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+      return;
+    }
+
+    if (event.key === 'Tab' && dialogRef.current) {
+      const focusables = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+  };
+
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submitting || confirmed) return;
+
+    setHasInteracted(true);
+    setSubmitError('');
+
     const result = validateManualTime({
       mode,
       title,
-      durationMinutes,
+      durationMinutes: parsedDuration,
       startedAt: startValue ? new Date(startValue).getTime() : undefined,
       endedAt: endValue ? new Date(endValue).getTime() : undefined,
       task,
       project,
     });
     if (!result.ok) {
-      setError(result.message);
       return;
     }
 
-    logActivity(
+    setSubmitting(true);
+    const response = await logManualActivity(
       result.durationSeconds,
       task?.id ?? null,
       title.trim(),
       project?.name ?? task?.tag ?? null,
-      false,
       project?.id ?? task?.projectId ?? null,
       task?.estimatedPomos ?? 1,
-      1500,
+      focusDuration,
       {
         origin: 'manual',
         durationSource: 'user_supplied',
@@ -118,100 +202,426 @@ const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
         endedAt: result.endedAt,
       }
     );
-    setConfirmed(true);
-    window.setTimeout(onClose, 650);
+
+    if (!mountedRef.current) return;
+
+    setSubmitting(false);
+    if (response.ok) {
+      setConfirmed(true);
+      closeTimerRef.current = window.setTimeout(() => {
+        if (mountedRef.current) onClose();
+      }, 650);
+    } else {
+      setSubmitError(response.message);
+    }
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="log-time-title" style={panelStyle}>
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="log-time-title"
+      className="log-time-panel"
+      onKeyDown={handleDialogKeyDown}
+      style={panelStyle}
+    >
+      <style>{panelStyles}</style>
+
       <header style={headerStyle}>
-        <div>
-          <div style={eyebrowStyle}>MANUAL ENTRY</div>
-          <h2 id="log-time-title" style={titleStyle}>Log Time</h2>
-        </div>
-        <button type="button" aria-label="Close Log Time" onClick={onClose} style={closeButtonStyle}>×</button>
+        <h2 id="log-time-title" style={titleStyle}>Log Time</h2>
+        <button
+          type="button"
+          className="log-time-control"
+          aria-label="Close Log Time"
+          onClick={onClose}
+          style={closeButtonStyle}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
       </header>
 
-      <form onSubmit={submit} style={formStyle}>
-        <p style={helperStyle}>Record a forgotten meeting or short piece of work. It counts in reports and streaks, but never as a completed pomodoro.</p>
-
+      <form onSubmit={submit} noValidate style={formStyle}>
         <div role="group" aria-label="Time entry type" style={segmentedStyle}>
-          <button type="button" aria-pressed={mode === 'duration'} onClick={() => setMode('duration')} style={segmentStyle(mode === 'duration')}>Duration</button>
-          <button type="button" aria-pressed={mode === 'interval'} onClick={() => setMode('interval')} style={segmentStyle(mode === 'interval')}>Start & End</button>
+          <button
+            type="button"
+            className="log-time-control"
+            aria-pressed={mode === 'duration'}
+            onClick={() => {
+              markEdited();
+              setMode('duration');
+            }}
+            style={segmentStyle(mode === 'duration')}
+          >
+            Duration
+          </button>
+          <button
+            type="button"
+            className="log-time-control"
+            aria-pressed={mode === 'interval'}
+            onClick={() => {
+              markEdited();
+              setMode('interval');
+            }}
+            style={segmentStyle(mode === 'interval')}
+          >
+            Start & End
+          </button>
         </div>
 
-        <label style={fieldStyle}>
-          <span style={labelStyle}>TITLE</span>
-          <input autoFocus value={title} onChange={(event) => { setTitle(event.target.value); setError(''); }} placeholder="Design review, quick fix…" style={inputStyle} />
-        </label>
+        <input
+          ref={titleInputRef}
+          className="log-time-input"
+          aria-label="Title"
+          maxLength={300}
+          value={title}
+          onChange={(event) => {
+            markEdited();
+            setTitle(event.target.value);
+          }}
+          placeholder="What did you work on?"
+          style={inputStyle}
+        />
 
         {mode === 'duration' ? (
-          <label style={fieldStyle}>
-            <span style={labelStyle}>DURATION (MINUTES)</span>
-            <input type="number" min={1} max={1440} value={durationMinutes} onChange={(event) => setDurationMinutes(Number(event.target.value))} style={inputStyle} />
-          </label>
+          <div style={durationGroupStyle}>
+            <input
+              className="log-time-input"
+              aria-label="Duration in minutes"
+              type="number"
+              min={1}
+              max={1440}
+              step={1}
+              value={durationInput}
+              onChange={(event) => {
+                markEdited();
+                setDurationInput(event.target.value);
+              }}
+              style={durationInputStyle}
+            />
+            <span aria-hidden style={durationSuffixStyle}>min</span>
+          </div>
         ) : (
-          <div style={twoColumnStyle}>
-            <label style={fieldStyle}>
-              <span style={labelStyle}>START</span>
-              <input aria-label="Start time" type="datetime-local" value={startValue} onChange={(event) => setStartValue(event.target.value)} style={inputStyle} />
+          <div style={intervalStackStyle}>
+            <label style={fieldRowStyle}>
+              <span style={fieldLabelStyle}>Start</span>
+              <input
+                className="log-time-input"
+                aria-label="Start time"
+                type="datetime-local"
+                value={startValue}
+                onChange={(event) => {
+                  markEdited();
+                  setStartValue(event.target.value);
+                }}
+                style={dateInputStyle}
+              />
             </label>
-            <label style={fieldStyle}>
-              <span style={labelStyle}>END</span>
-              <input aria-label="End time" type="datetime-local" value={endValue} onChange={(event) => setEndValue(event.target.value)} style={inputStyle} />
+            <label style={fieldRowStyle}>
+              <span style={fieldLabelStyle}>End</span>
+              <input
+                className="log-time-input"
+                aria-label="End time"
+                type="datetime-local"
+                value={endValue}
+                onChange={(event) => {
+                  markEdited();
+                  setEndValue(event.target.value);
+                }}
+                style={dateInputStyle}
+              />
             </label>
           </div>
         )}
 
-        <label style={fieldStyle}>
-          <span style={labelStyle}>TASK (OPTIONAL)</span>
-          <select value={taskId} onChange={(event) => { setTaskId(event.target.value); if (event.target.value) setProjectId(''); }} style={inputStyle}>
-            <option value="">No task association</option>
-            {tasks.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+        <div style={associationsGroupStyle}>
+          <select
+            className="log-time-input"
+            aria-label="Task"
+            value={taskId}
+            onChange={(event) => handleTaskChange(event.target.value)}
+            style={selectStyle}
+          >
+            <option value="">No task</option>
+            {tasks.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.title}
+              </option>
+            ))}
           </select>
-        </label>
 
-        <label style={fieldStyle}>
-          <span style={labelStyle}>PROJECT (OPTIONAL)</span>
-          <select value={task?.projectId || projectId} disabled={Boolean(task?.projectId)} onChange={(event) => setProjectId(event.target.value)} style={{ ...inputStyle, opacity: task?.projectId ? .55 : 1 }}>
-            <option value="">No project association</option>
-            {projects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          <select
+            className="log-time-input"
+            aria-label="Project"
+            value={task?.projectId || projectId}
+            disabled={Boolean(task?.projectId)}
+            onChange={(event) => {
+              markEdited();
+              setProjectId(event.target.value);
+            }}
+            style={{
+              ...selectStyle,
+              opacity: task?.projectId ? 0.5 : 1,
+              cursor: task?.projectId ? 'default' : 'pointer',
+            }}
+          >
+            <option value="">No project</option>
+            {projects.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
           </select>
-        </label>
-
-        <div style={provenanceStyle}>
-          <span>Manual · user supplied</span>
-          <span>Not a completion</span>
         </div>
 
-        {error && <div role="alert" style={errorStyle}>{error}</div>}
-        {confirmed && <div role="status" style={successStyle}>Time logged</div>}
+        <div style={footerStyle}>
+          {displayedError && (
+            <div role="alert" style={errorStyle}>
+              {displayedError}
+            </div>
+          )}
+          {confirmed && (
+            <div role="status" style={successStyle}>
+              Time logged
+            </div>
+          )}
 
-        <button type="submit" disabled={!validation.ok || confirmed} style={{ ...submitStyle, opacity: validation.ok && !confirmed ? 1 : .35 }}>
-          {confirmed ? 'Logged' : 'Confirm & Log Time'}
-        </button>
+          <button
+            type="submit"
+            className="log-time-control"
+            disabled={submitting || confirmed}
+            style={{
+              ...submitStyle,
+              opacity: submitting || confirmed ? 0.55 : 1,
+              cursor: submitting || confirmed ? 'default' : 'pointer',
+            }}
+          >
+            {confirmed ? 'Logged' : submitting ? 'Logging…' : 'Log Time'}
+          </button>
+        </div>
       </form>
     </div>
   );
 };
 
-const panelStyle: React.CSSProperties = { position: 'absolute', inset: 0, zIndex: 3000, background: theme.colors.background, borderRadius: theme.radii.window, padding: 24, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', color: 'white', fontFamily: theme.fonts.display };
-const headerStyle: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 };
-const eyebrowStyle: React.CSSProperties = { color: theme.colors.focus.primary, fontSize: 8, fontWeight: 800, letterSpacing: '.13em', marginBottom: 3 };
-const titleStyle: React.CSSProperties = { margin: 0, fontFamily: theme.fonts.brand, fontSize: 19, letterSpacing: '-.025em' };
-const closeButtonStyle: React.CSSProperties = { width: 32, height: 32, borderRadius: 16, border: 0, background: 'rgba(255,255,255,.055)', color: 'white', fontSize: 20, cursor: 'pointer' };
-const formStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 11, overflowY: 'auto', paddingBottom: 4 };
-const helperStyle: React.CSSProperties = { color: 'rgba(255,255,255,.43)', fontSize: 10, lineHeight: 1.45, margin: 0 };
-const segmentedStyle: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', padding: 3, borderRadius: 10, background: 'rgba(255,255,255,.045)' };
-const segmentStyle = (selected: boolean): React.CSSProperties => ({ height: 30, borderRadius: 8, border: 0, background: selected ? 'rgba(255,255,255,.11)' : 'transparent', color: selected ? 'white' : 'rgba(255,255,255,.4)', fontSize: 10, fontWeight: 700, cursor: 'pointer' });
-const fieldStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 5 };
-const labelStyle: React.CSSProperties = { color: 'rgba(255,255,255,.28)', fontSize: 8, fontWeight: 800, letterSpacing: '.1em' };
-const inputStyle: React.CSSProperties = { width: '100%', height: 34, boxSizing: 'border-box', borderRadius: 9, border: '1px solid rgba(255,255,255,.075)', background: 'rgba(255,255,255,.04)', color: 'white', padding: '0 10px', fontFamily: theme.fonts.brand, fontSize: 11, outline: 'none', colorScheme: 'dark' };
-const twoColumnStyle: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 };
-const provenanceStyle: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', color: 'rgba(255,255,255,.32)', fontSize: 8, padding: '0 2px' };
-const errorStyle: React.CSSProperties = { color: '#FF817A', background: 'rgba(255,69,58,.09)', borderRadius: 8, padding: 8, fontSize: 9 };
-const successStyle: React.CSSProperties = { color: '#8BE69B', background: 'rgba(48,209,88,.09)', borderRadius: 8, padding: 8, fontSize: 9, textAlign: 'center' };
-const submitStyle: React.CSSProperties = { minHeight: 39, border: 0, borderRadius: 11, background: 'white', color: '#090909', fontSize: 11, fontWeight: 750, cursor: 'pointer' };
+const SPRING = 'cubic-bezier(0.32, 0.72, 0, 1)';
+
+const panelStyles = `
+  @keyframes logTimeIn {
+    from { transform: translateY(14px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  .log-time-panel {
+    animation: logTimeIn 320ms ${SPRING} both;
+  }
+  .log-time-control,
+  .log-time-input {
+    transition: border-color 180ms ${SPRING}, background-color 180ms ${SPRING}, opacity 180ms ${SPRING}, transform 180ms ${SPRING};
+  }
+  .log-time-control:not(:disabled):active {
+    transform: scale(0.98);
+  }
+  .log-time-control:focus-visible,
+  .log-time-input:focus-visible {
+    outline: 2px solid ${theme.colors.focus.primary};
+    outline-offset: 2px;
+  }
+  .log-time-input::placeholder {
+    color: rgba(255, 255, 255, 0.38);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .log-time-panel { animation: none !important; }
+    .log-time-control, .log-time-input { transition: none !important; }
+  }
+`;
+
+const panelStyle: React.CSSProperties = {
+  position: 'absolute',
+  inset: 0,
+  zIndex: 3000,
+  background: theme.colors.background,
+  borderRadius: theme.radii.window,
+  padding: 24,
+  boxSizing: 'border-box',
+  display: 'flex',
+  flexDirection: 'column',
+  color: theme.colors.text.primary,
+  fontFamily: theme.fonts.display,
+};
+
+const headerStyle: React.CSSProperties = {
+  display: 'flex',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  marginBottom: 20,
+  flexShrink: 0,
+};
+
+const titleStyle: React.CSSProperties = {
+  margin: 0,
+  fontFamily: theme.fonts.brand,
+  fontSize: '1.2rem',
+  fontWeight: 700,
+  letterSpacing: '-0.02em',
+  color: theme.colors.text.primary,
+};
+
+const closeButtonStyle: React.CSSProperties = {
+  width: 32,
+  height: 32,
+  borderRadius: '50%',
+  border: 'none',
+  background: theme.colors.button.background,
+  color: theme.colors.text.primary,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  cursor: 'pointer',
+  padding: 0,
+};
+
+const formStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 12,
+  flex: 1,
+  minHeight: 0,
+  overflowY: 'auto',
+};
+
+const segmentedStyle: React.CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: '1fr 1fr',
+  padding: 3,
+  borderRadius: 10,
+  background: 'rgba(255, 255, 255, 0.05)',
+  border: '1px solid rgba(255, 255, 255, 0.06)',
+};
+
+const segmentStyle = (selected: boolean): React.CSSProperties => ({
+  height: 30,
+  borderRadius: 7,
+  border: 'none',
+  background: selected ? 'rgba(255, 255, 255, 0.12)' : 'transparent',
+  color: selected ? theme.colors.text.primary : 'rgba(255, 255, 255, 0.55)',
+  fontFamily: theme.fonts.display,
+  fontSize: 12,
+  fontWeight: 600,
+  cursor: 'pointer',
+});
+
+const inputStyle: React.CSSProperties = {
+  width: '100%',
+  height: 40,
+  boxSizing: 'border-box',
+  borderRadius: 12,
+  border: `1px solid ${theme.colors.border}`,
+  background: 'rgba(255, 255, 255, 0.04)',
+  color: theme.colors.text.primary,
+  padding: '0 12px',
+  fontFamily: theme.fonts.brand,
+  fontSize: 13,
+  fontWeight: 500,
+  colorScheme: 'dark',
+};
+
+const durationGroupStyle: React.CSSProperties = {
+  position: 'relative',
+  display: 'flex',
+  alignItems: 'center',
+};
+
+const durationInputStyle: React.CSSProperties = {
+  ...inputStyle,
+  fontFamily: theme.fonts.display,
+  fontVariantNumeric: 'tabular-nums',
+  paddingRight: 44,
+};
+
+const durationSuffixStyle: React.CSSProperties = {
+  position: 'absolute',
+  right: 12,
+  color: theme.colors.text.secondary,
+  fontSize: 12,
+  fontWeight: 500,
+  pointerEvents: 'none',
+};
+
+const intervalStackStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+};
+
+const fieldRowStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 5,
+};
+
+const fieldLabelStyle: React.CSSProperties = {
+  color: theme.colors.text.secondary,
+  fontSize: 11,
+  fontWeight: 600,
+  paddingLeft: 2,
+};
+
+const dateInputStyle: React.CSSProperties = {
+  ...inputStyle,
+  fontFamily: theme.fonts.display,
+  fontVariantNumeric: 'tabular-nums',
+  fontSize: 12,
+};
+
+const associationsGroupStyle: React.CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 8,
+  paddingTop: 4,
+};
+
+const selectStyle: React.CSSProperties = {
+  ...inputStyle,
+  fontFamily: theme.fonts.display,
+  cursor: 'pointer',
+};
+
+const footerStyle: React.CSSProperties = {
+  marginTop: 'auto',
+  paddingTop: 8,
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 10,
+};
+
+const errorStyle: React.CSSProperties = {
+  color: theme.colors.focus.primary,
+  fontSize: 12,
+  fontWeight: 500,
+  lineHeight: 1.4,
+  padding: '0 2px',
+};
+
+const successStyle: React.CSSProperties = {
+  color: theme.colors.shortBreak.primary,
+  fontSize: 12,
+  fontWeight: 600,
+  textAlign: 'center',
+};
+
+const submitStyle: React.CSSProperties = {
+  width: '100%',
+  minHeight: 40,
+  border: 'none',
+  borderRadius: theme.radii.button,
+  background: theme.colors.text.primary,
+  color: theme.colors.background,
+  fontFamily: theme.fonts.display,
+  fontSize: 13,
+  fontWeight: 650,
+};
 
 export default LogTimeView;
-
