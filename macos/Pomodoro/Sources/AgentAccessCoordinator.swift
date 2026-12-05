@@ -501,9 +501,8 @@ final class AgentAccessCoordinator: @unchecked Sendable {
         let status = try? await timerCommand(["command": "get_status", "confirmed": false])
         let sessionSeconds = status?["config"]?["focusDurationSeconds"]?.intValue ?? 1500
         let totalSeconds = items.reduce(0) { $0 + $1.remainingSessions } * sessionSeconds
-        let start = request.parameters["startedAt"] == nil
-            ? Date().addingTimeInterval(TimeInterval(-totalSeconds))
-            : try dateParam(request.parameters["startedAt"], name: "startedAt")
+        let start = try optionalDateParam(request.parameters["startedAt"], name: "startedAt")
+            ?? Date().addingTimeInterval(TimeInterval(-totalSeconds))
         return CompletionPlan(items: items, sessionSeconds: sessionSeconds, start: start)
     }
 
@@ -578,17 +577,37 @@ final class AgentAccessCoordinator: @unchecked Sendable {
             )
         case "correct_time_entry":
             _ = try requiredString(params["reason"], name: "reason")
-            if let duration = params["durationSeconds"]?.intValue, !(1...86_400).contains(duration) {
-                throw IPCStructuredError(code: "validation_error", message: "durationSeconds must be between 1 and 86400.")
+            let duration: Int?
+            if let rawDuration = params["durationSeconds"], rawDuration != .null {
+                guard let value = rawDuration.intValue, (1...86_400).contains(value) else {
+                    throw IPCStructuredError(code: "validation_error", message: "durationSeconds must be between 1 and 86400.")
+                }
+                duration = value
+            } else {
+                duration = nil
+            }
+            let startedAt = try optionalDateParam(params["startedAt"], name: "startedAt")
+            let title: String?
+            if let rawTitle = params["title"], rawTitle != .null {
+                guard let value = rawTitle.stringValue else {
+                    throw IPCStructuredError(code: "validation_error", message: "title must be a string.")
+                }
+                title = value
+            } else {
+                title = nil
             }
             try repository.checkActivity(
                 id: try requiredString(params["id"], name: "id"),
                 expectedRevision: try requiredInt(params["expectedRevision"], name: "expectedRevision"),
+                duration: duration,
+                timestamp: startedAt,
+                title: title,
                 projectId: params["projectId"]?.stringValue
             )
         case "log_time":
             let duration = try requiredInt(params["durationSeconds"], name: "durationSeconds")
-            let startedAt = (try? dateParam(params["startedAt"], name: "startedAt")) ?? Date().addingTimeInterval(TimeInterval(-duration))
+            let startedAt = try optionalDateParam(params["startedAt"], name: "startedAt")
+                ?? Date().addingTimeInterval(TimeInterval(-duration))
             try repository.checkNewActivity(
                 duration: duration,
                 timestamp: startedAt,
@@ -628,7 +647,8 @@ final class AgentAccessCoordinator: @unchecked Sendable {
         case "log_time":
             let title = try requiredString(params["title"], name: "title")
             let duration = try requiredInt(params["durationSeconds"], name: "durationSeconds")
-            let startedAt = (try? dateParam(params["startedAt"], name: "startedAt")) ?? Date().addingTimeInterval(TimeInterval(-duration))
+            let startedAt = try optionalDateParam(params["startedAt"], name: "startedAt")
+                ?? Date().addingTimeInterval(TimeInterval(-duration))
             let result = try repository.logActivity(
                 duration: duration,
                 taskId: params["taskId"]?.stringValue,
@@ -741,7 +761,7 @@ final class AgentAccessCoordinator: @unchecked Sendable {
                 id: try requiredString(params["id"], name: "id"),
                 expectedRevision: try requiredInt(params["expectedRevision"], name: "expectedRevision"),
                 duration: params["durationSeconds"]?.intValue,
-                timestamp: try? dateParam(params["startedAt"], name: "startedAt"),
+                timestamp: try optionalDateParam(params["startedAt"], name: "startedAt"),
                 title: params["title"]?.stringValue,
                 projectId: params["projectId"]?.stringValue,
                 reason: try requiredString(params["reason"], name: "reason"),
@@ -1322,17 +1342,11 @@ final class AgentAccessCoordinator: @unchecked Sendable {
 }
 
 private func dateParam(_ value: JSONValue?, name: String) throws -> Date {
-    guard let raw = value?.stringValue else {
-        throw IPCStructuredError(code: "validation_error", message: "\(name) is required.")
-    }
-    let formatter = ISO8601DateFormatter()
-    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-    if let date = formatter.date(from: raw) { return date }
-    formatter.formatOptions = [.withInternetDateTime]
-    guard let date = formatter.date(from: raw) else {
-        throw IPCStructuredError(code: "validation_error", message: "\(name) must be an ISO-8601 timestamp.")
-    }
-    return date
+    try AgentParameterParser.parseDate(value, name: name)
+}
+
+private func optionalDateParam(_ value: JSONValue?, name: String) throws -> Date? {
+    try AgentParameterParser.parseOptionalDate(value, name: name)
 }
 
 private func requiredString(_ value: JSONValue?, name: String) throws -> String {
