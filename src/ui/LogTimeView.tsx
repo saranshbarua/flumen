@@ -78,7 +78,9 @@ const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
   const [projectId, setProjectId] = useState('');
   const [startValue, setStartValue] = useState(() => toLocalInput(new Date(Date.now() - 30 * 60_000)));
   const [endValue, setEndValue] = useState(() => toLocalInput(new Date()));
-  const [hasInteracted, setHasInteracted] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [titleTouched, setTitleTouched] = useState(false);
+  const [timeTouched, setTimeTouched] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
@@ -122,15 +124,35 @@ const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
     [mode, title, parsedDuration, startValue, endValue, task, project]
   );
 
-  const displayedError = submitError || (hasInteracted && !validation.ok ? validation.message : '');
+  const displayedError = useMemo(() => {
+    if (submitError) return submitError;
+    if (validation.ok) return '';
+    if (submitted) return validation.message;
+    if (!title.trim()) {
+      if (titleTouched) return validation.message;
+      if (timeTouched) {
+        const timeOnly = validateManualTime({
+          mode,
+          title: 'placeholder',
+          durationMinutes: parsedDuration,
+          startedAt: startValue ? new Date(startValue).getTime() : undefined,
+          endedAt: endValue ? new Date(endValue).getTime() : undefined,
+          task,
+          project,
+        });
+        return timeOnly.ok ? '' : timeOnly.message;
+      }
+      return '';
+    }
+    return timeTouched || titleTouched ? validation.message : '';
+  }, [submitError, validation, submitted, title, titleTouched, timeTouched, mode, parsedDuration, startValue, endValue, task, project]);
 
-  const markEdited = () => {
-    setHasInteracted(true);
+  const clearSubmitError = () => {
     setSubmitError('');
   };
 
   const handleTaskChange = (nextTaskId: string) => {
-    markEdited();
+    clearSubmitError();
     setTaskId(nextTaskId);
     if (nextTaskId) {
       setProjectId('');
@@ -168,7 +190,7 @@ const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
     event.preventDefault();
     if (submitting || confirmed) return;
 
-    setHasInteracted(true);
+    setSubmitted(true);
     setSubmitError('');
 
     const result = validateManualTime({
@@ -251,7 +273,7 @@ const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
             className="log-time-control"
             aria-pressed={mode === 'duration'}
             onClick={() => {
-              markEdited();
+              clearSubmitError();
               setMode('duration');
             }}
             style={segmentStyle(mode === 'duration')}
@@ -263,7 +285,7 @@ const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
             className="log-time-control"
             aria-pressed={mode === 'interval'}
             onClick={() => {
-              markEdited();
+              clearSubmitError();
               setMode('interval');
             }}
             style={segmentStyle(mode === 'interval')}
@@ -279,7 +301,8 @@ const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
           maxLength={300}
           value={title}
           onChange={(event) => {
-            markEdited();
+            setTitleTouched(true);
+            clearSubmitError();
             setTitle(event.target.value);
           }}
           placeholder="What did you work on?"
@@ -297,7 +320,8 @@ const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
               step={1}
               value={durationInput}
               onChange={(event) => {
-                markEdited();
+                setTimeTouched(true);
+                clearSubmitError();
                 setDurationInput(event.target.value);
               }}
               style={durationInputStyle}
@@ -314,7 +338,8 @@ const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
                 type="datetime-local"
                 value={startValue}
                 onChange={(event) => {
-                  markEdited();
+                  setTimeTouched(true);
+                  clearSubmitError();
                   setStartValue(event.target.value);
                 }}
                 style={dateInputStyle}
@@ -328,7 +353,8 @@ const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
                 type="datetime-local"
                 value={endValue}
                 onChange={(event) => {
-                  markEdited();
+                  setTimeTouched(true);
+                  clearSubmitError();
                   setEndValue(event.target.value);
                 }}
                 style={dateInputStyle}
@@ -359,7 +385,7 @@ const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
             value={task?.projectId || projectId}
             disabled={Boolean(task?.projectId)}
             onChange={(event) => {
-              markEdited();
+              clearSubmitError();
               setProjectId(event.target.value);
             }}
             style={{
@@ -499,6 +525,7 @@ const segmentedStyle: React.CSSProperties = {
   borderRadius: 10,
   background: 'rgba(255, 255, 255, 0.05)',
   border: '1px solid rgba(255, 255, 255, 0.06)',
+  flexShrink: 0,
 };
 
 const segmentStyle = (selected: boolean): React.CSSProperties => ({
@@ -526,12 +553,14 @@ const inputStyle: React.CSSProperties = {
   fontSize: 13,
   fontWeight: 500,
   colorScheme: 'dark',
+  flexShrink: 0,
 };
 
 const durationGroupStyle: React.CSSProperties = {
   position: 'relative',
   display: 'flex',
   alignItems: 'center',
+  flexShrink: 0,
 };
 
 const durationInputStyle: React.CSSProperties = {
@@ -554,6 +583,7 @@ const intervalStackStyle: React.CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: 8,
+  flexShrink: 0,
 };
 
 const fieldRowStyle: React.CSSProperties = {
@@ -581,6 +611,7 @@ const associationsGroupStyle: React.CSSProperties = {
   flexDirection: 'column',
   gap: 8,
   paddingTop: 4,
+  flexShrink: 0,
 };
 
 const selectStyle: React.CSSProperties = {
@@ -595,6 +626,7 @@ const footerStyle: React.CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: 10,
+  flexShrink: 0,
 };
 
 const errorStyle: React.CSSProperties = {

@@ -172,7 +172,11 @@ describe('LogTimeView', () => {
   it('shows inline validation errors on submit or interaction and clears errors on edit', () => {
     render(<LogTimeView onClose={() => {}} />);
 
-    // No error before interaction
+    // No error before interaction or when switching mode
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Start & End' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Duration' }));
     expect(screen.queryByRole('alert')).toBeNull();
 
     // Clicking Log Time with empty title reveals validation error
