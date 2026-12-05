@@ -1,5 +1,10 @@
 # MCP icon source
 
-`mcp-icon.png` is the Flumen mark kept for a future client that can render MCP icons.
+`mcp-icon.png` (256×256) is the light-red p2 Gerstner Flumen mark kept as a local reference copy of `docs/assets/mcp-icon-light-256.png`.
 
-The helper does not embed this image in `initialize`, tools, resources, or prompts. Several MCP clients reject the handshake when those optional fields are present, so the wire protocol stays on the baseline schema.
+`FlumenMCPIcons.swift` exposes themed (`light` / `dark`) `serverInfo.icons` and `serverInfo.websiteUrl` in the MCP `initialize` response per the 2025-11-25 specification:
+
+- Hosted GitHub Pages PNGs (`256x256`) and SVGs (`any`) under `https://saranshbarua.github.io/flumen/assets/`
+- Embedded 64×64 base64 `data:image/png` fallbacks so clients can render the mark offline or before `docs/` is deployed from `main`
+
+Tools, resources, and prompts omit optional icon fields to keep list payloads compact and compatible.

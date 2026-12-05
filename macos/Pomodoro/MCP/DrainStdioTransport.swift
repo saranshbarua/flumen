@@ -11,11 +11,19 @@ import MCP
 actor DrainStdioTransport: Transport {
     nonisolated let logger: Logger
     private let inner: StdioTransport
+    private let serverIcons: [Icon]
+    private let websiteUrl: String?
     private var outstanding = 0
 
-    init(logger: Logger) {
+    init(
+        logger: Logger,
+        serverIcons: [Icon] = FlumenMCPIcons.serverIcons,
+        websiteUrl: String? = FlumenMCPIcons.websiteUrl
+    ) {
         self.logger = logger
         self.inner = StdioTransport(logger: logger)
+        self.serverIcons = serverIcons
+        self.websiteUrl = websiteUrl
     }
 
     func connect() async throws {
@@ -27,8 +35,9 @@ actor DrainStdioTransport: Transport {
     }
 
     func send(_ data: Data) async throws {
-        try await inner.send(data)
-        if isResponse(data) {
+        let outbound = enrichInitializeResponse(data, icons: serverIcons, websiteUrl: websiteUrl)
+        try await inner.send(outbound)
+        if isResponse(outbound) {
             outstanding = max(0, outstanding - 1)
         }
     }
@@ -105,6 +114,44 @@ func compatibleInbound(_ data: Data) -> Data {
     guard rewroteExperimental || rewroteIconSizes else { return data }
     object["params"] = params
     return (try? JSONSerialization.data(withJSONObject: object)) ?? data
+}
+
+/// Injects MCP 2025-11-25 `serverInfo.icons` and `serverInfo.websiteUrl` into
+/// `initialize` responses. Swift MCP SDK 0.12.1's `Server.init` accepts `title`
+/// but does not expose `icons` or `websiteUrl` on `Server.Info`.
+func enrichInitializeResponse(
+    _ data: Data,
+    icons: [Icon],
+    websiteUrl: String?
+) -> Data {
+    guard var root = jsonObject(data),
+          root["error"] == nil,
+          var result = root["result"] as? [String: Any],
+          result["protocolVersion"] != nil,
+          result["capabilities"] != nil,
+          var serverInfo = result["serverInfo"] as? [String: Any],
+          serverInfo["name"] != nil
+    else {
+        return data
+    }
+
+    if serverInfo["icons"] == nil, !icons.isEmpty {
+        serverInfo["icons"] = FlumenMCPIcons.jsonObjects(for: icons)
+    }
+    if serverInfo["websiteUrl"] == nil, let websiteUrl {
+        serverInfo["websiteUrl"] = websiteUrl
+    }
+
+    result["serverInfo"] = serverInfo
+    root["result"] = result
+
+    guard let encoded = try? JSONSerialization.data(
+        withJSONObject: root,
+        options: [.sortedKeys, .withoutEscapingSlashes]
+    ) else {
+        return data
+    }
+    return encoded
 }
 
 /// A JSON-RPC request has both an id and a method. Notifications have a method only.

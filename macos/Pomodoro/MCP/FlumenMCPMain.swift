@@ -32,6 +32,7 @@ struct FlumenMCPMain {
         let server = Server(
             name: "Flumen",
             version: version,
+            title: FlumenMCPIcons.title,
             capabilities: .init(
                 prompts: .init(listChanged: true),
                 resources: .init(subscribe: false, listChanged: true),

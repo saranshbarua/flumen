@@ -13,7 +13,7 @@ If Agent Access is off or Flumen is closed, `flumen-mcp` refuses to stay connect
 
 ## Client compatibility
 
-The helper speaks baseline MCP stdio JSON. `initialize`, tool, resource, and prompt results omit optional `icons` and `websiteUrl` fields. Those fields are in the current spec, but several clients reject the entire handshake when they appear. A client only needs the absolute path to `flumen-mcp`. When that binary is inside `Flumen.app`, it finds that app’s bundle id itself. Set `FLUMEN_BUNDLE_ID` only to target a different build than the one that contains the helper.
+The helper speaks standard MCP stdio JSON. In `initialize`, `serverInfo` includes `title` (`"Flumen"`), `websiteUrl`, and themed `icons` (`light` and `dark` variants per MCP 2025-11-25, with hosted GitHub Pages PNG/SVG URLs and embedded 64×64 base64 PNG fallbacks for offline use). Tool, resource, and prompt definitions omit optional icon fields. A client only needs the absolute path to `flumen-mcp`. When that binary is inside `Flumen.app`, it finds that app’s bundle id itself. Set `FLUMEN_BUNDLE_ID` only to target a different build than the one that contains the helper.
 
 ## Add to Cursor
 
