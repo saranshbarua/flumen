@@ -38,6 +38,16 @@ Package.resolved
 # --- Python ---
 __pycache__/
 
+# --- Local secrets, logs, and caches ---
+*.log
+*_log.txt
+sparkle_key.priv
+*.priv
+*.sqlite
+*.pyc
+xcuserdata/
+*.xcuserstate
+
 # --- Vite / TypeScript ---
 *.tsbuildinfo
 marketing/
