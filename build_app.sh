@@ -169,8 +169,9 @@ echo "Upload $ZIP_NAME to GitHub Releases or Product Hunt."
 echo ""
 if [ "$SIGNING_IDENTITY" = "-" ]; then
   echo "⚠️  Reminder for Users:"
-  echo "Since the app is ad-hoc signed, users must Right-Click > Open"
-  echo "the first time to bypass the 'Unidentified Developer' warning."
+  echo "Since the app is ad-hoc signed, on macOS 15+ users must open it once, click Done,"
+  echo "then go to System Settings > Privacy & Security > Open Anyway (within about an hour)."
+  echo "On macOS 13-14, Right-Click > Open still works."
 else
   echo "✅ Developer ID signing complete. Notarize the ZIP before distribution."
 fi
