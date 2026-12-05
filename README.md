@@ -102,6 +102,7 @@ Explore the technical details:
 - [Architecture](docs/CODEBASE.md) - Deep dive into the hybrid bridge.
 - [Full Feature List](docs/FEATURES.md) - Detailed breakdown of capabilities.
 - [Testing Strategy](docs/TESTING.md) - Our approach to quality.
+- [Releasing Guide](docs/RELEASING.md) - One-click staging and production releases via GitHub Actions.
 
 ---
 
