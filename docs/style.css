@@ -321,11 +321,45 @@ h1, h2, h3 {
     position: relative;
 }
 
-.hero-image {
-    width: 100%;
+.hero-banner {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 40px;
+    padding: 48px 56px;
+    background-color: #141414;
+    background-image: radial-gradient(circle at 74% 50%, rgba(178, 58, 51, 0.22) 0%, rgba(20, 20, 20, 0) 52%);
     border-radius: 24px;
     box-shadow: 0 40px 100px rgba(0, 0, 0, 0.5);
     border: 1px solid var(--surface-border);
+    overflow: hidden;
+}
+
+.hero-banner-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hero-banner-lockup {
+    width: 100%;
+    max-width: 340px;
+    height: auto;
+    display: block;
+}
+
+.hero-banner-device {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hero-banner-screenshot {
+    width: 100%;
+    max-width: 280px;
+    height: auto;
+    display: block;
+    filter: drop-shadow(0 24px 48px rgba(0, 0, 0, 0.65));
 }
 
 /* Sections */
@@ -757,9 +791,27 @@ section {
 /* Responsive */
 @media (max-width: 900px) {
     .hero h1 { font-size: 48px; }
+    .hero-banner { padding: 36px 32px; gap: 28px; }
     .philosophy-grid, .setup-steps { grid-template-columns: 1fr; }
     .feature-row, .feature-row.reverse { flex-direction: column; gap: 40px; text-align: center; }
     .footer-content { flex-direction: column; gap: 40px; }
+}
+
+@media (max-width: 700px) {
+    .hero-banner {
+        grid-template-columns: 1fr;
+        padding: 32px 24px;
+        gap: 24px;
+        background-image: radial-gradient(circle at 50% 72%, rgba(178, 58, 51, 0.22) 0%, rgba(20, 20, 20, 0) 56%);
+    }
+
+    .hero-banner-lockup {
+        max-width: 240px;
+    }
+
+    .hero-banner-screenshot {
+        max-width: 240px;
+    }
 }
 
 @media (max-width: 600px) {
