@@ -267,9 +267,10 @@ jobs:
           # starts from the tag tip in a detached HEAD).
           APPCAST_TEMP="$RUNNER_TEMP/$APPCAST_FILE"
           cp "$APPCAST_FILE" "$APPCAST_TEMP"
+          rm -f -- "$APPCAST_FILE"
 
           git fetch origin "$TARGET_BRANCH"
-          git checkout -B "$TARGET_BRANCH" "origin/$TARGET_BRANCH"
+          git checkout -f -B "$TARGET_BRANCH" "origin/$TARGET_BRANCH"
           cp "$APPCAST_TEMP" "./$APPCAST_FILE"
           git add -- "$APPCAST_FILE"
 
