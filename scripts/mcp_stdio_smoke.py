@@ -247,6 +247,11 @@ def _assert_server_info_branding(server_info: Any) -> None:
         raise AssertionError("Expected at least one hosted HTTPS PNG icon in serverInfo.icons")
     if not has_data_png:
         raise AssertionError("Expected at least one embedded data: PNG fallback in serverInfo.icons")
+    first_two = [icon.get("src", "") for icon in icons[:2]]
+    if not all(src.startswith("data:image/png;base64,") for src in first_two):
+        raise AssertionError(
+            "Expected embedded data:image/png icons first so clients do not hit 404/network failures"
+        )
 
 
 def _assert_no_extension_fields(value: Any, label: str) -> None:
@@ -447,6 +452,7 @@ def run_closed_pipe(helper_path: Path, extra_env: dict[str, str] | None) -> None
         )
     if not tools["result"].get("tools"):
         raise AssertionError("Closed-pipe tools/list returned no tools")
+    _assert_server_info_branding(initialize["result"].get("serverInfo"))
 
 
 def main() -> int:
