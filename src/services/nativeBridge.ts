@@ -180,6 +180,10 @@ export const NativeBridge = {
     this.postMessage('agentCopyServerCommand');
   },
 
+  moveToApplications() {
+    this.postMessage('agentMoveToApplications');
+  },
+
   openAgentSetupGuide() {
     this.postMessage('agentOpenSetupGuide');
   },

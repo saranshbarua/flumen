@@ -99,6 +99,10 @@ final class AgentAccessCoordinator: @unchecked Sendable {
             }
             return true
         case "agentAddToCursor":
+            guard !AppInstallLocation.currentStatus().isTranslocated else {
+                sendActionResult("addToCursor", success: false, message: "Move Flumen to Applications before connecting an agent.")
+                return true
+            }
             let link = cursorDeeplink()
             copyToPasteboard(link)
             if let url = URL(string: link) {
@@ -107,12 +111,25 @@ final class AgentAccessCoordinator: @unchecked Sendable {
             sendActionResult("addToCursor", success: true, message: "Opened Cursor install link. The configuration was also copied.")
             return true
         case "agentCopyConfiguration":
+            guard !AppInstallLocation.currentStatus().isTranslocated else {
+                sendActionResult("copyConfiguration", success: false, message: "Move Flumen to Applications before copying configuration.")
+                return true
+            }
             copyToPasteboard(mcpConfigurationJSON())
             sendActionResult("copyConfiguration", success: true, message: "MCP configuration copied.")
             return true
         case "agentCopyServerCommand":
+            guard !AppInstallLocation.currentStatus().isTranslocated else {
+                sendActionResult("copyServerCommand", success: false, message: "Move Flumen to Applications before copying the server command.")
+                return true
+            }
             copyToPasteboard(helperPath())
             sendActionResult("copyServerCommand", success: true, message: "Server command copied.")
+            return true
+        case "agentMoveToApplications":
+            DispatchQueue.main.async {
+                AppMoveManager.shared.moveToApplications()
+            }
             return true
         case "agentOpenSetupGuide":
             if let url = URL(string: "https://github.com/saranshbarua/flumen/blob/main/docs/MCP-SETUP.md") {
@@ -1035,9 +1052,12 @@ final class AgentAccessCoordinator: @unchecked Sendable {
         else if values.isEmpty { inferred = "ready" }
         else { inferred = "connected" }
         let resolved = (status == "ready" && !listening && enabled) ? inferred : (status ?? inferred)
+        let installStatus = AppInstallLocation.currentStatus()
         bridge?.sendToJS(action: "agentConnectionStatus", data: [
             "status": resolved,
             "enabled": enabled,
+            "isTranslocated": installStatus.isTranslocated,
+            "installStatus": installStatus.rawValue,
             "error": (resolved == "error" ? errorMessage : nil) as Any,
             "connections": values.map {
                 [
@@ -1052,11 +1072,14 @@ final class AgentAccessCoordinator: @unchecked Sendable {
     }
 
     private func pushConnectionDetails() {
+        let installStatus = AppInstallLocation.currentStatus()
         bridge?.sendToJS(action: "agentConnectionDetails", data: [
             "transport": "Local stdio",
             "server": "Flumen MCP",
             "availability": "While Flumen is open",
             "helperPath": helperPath(),
+            "isTranslocated": installStatus.isTranslocated,
+            "installStatus": installStatus.rawValue,
             "socketPath": FlumenSocketPath.current(),
             "protocolVersion": FlumenIPC.protocolVersion,
             "enabled": currentSettings().enabled
@@ -1305,16 +1328,9 @@ final class AgentAccessCoordinator: @unchecked Sendable {
     // MARK: - Setup helpers
 
     private func helperPath() -> String {
-        if let url = Bundle.main.builtInPlugInsURL?
-            .deletingLastPathComponent()
-            .appendingPathComponent("Helpers/flumen-mcp") {
-            let path = url.path
-            if FileManager.default.isExecutableFile(atPath: path) { return path }
+        if let stable = AppInstallLocation.stableHelperPath() {
+            return stable
         }
-        let fallback = Bundle.main.bundleURL
-            .appendingPathComponent("Contents/Helpers/flumen-mcp")
-            .path
-        if FileManager.default.isExecutableFile(atPath: fallback) { return fallback }
         return "/Applications/Flumen.app/Contents/Helpers/flumen-mcp"
     }
 

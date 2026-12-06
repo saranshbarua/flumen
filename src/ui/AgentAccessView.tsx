@@ -119,6 +119,7 @@ const AgentAccessView: React.FC<AgentAccessViewProps> = ({ onBack }) => {
   const [confirmDisable, setConfirmDisable] = useState(false);
   const [copied, setCopied] = useState(false);
   const [statusError, setStatusError] = useState('');
+  const [isTranslocated, setIsTranslocated] = useState(false);
 
   useEffect(() => {
     const handleSettings = (event: Event) => {
@@ -133,6 +134,9 @@ const AgentAccessView: React.FC<AgentAccessViewProps> = ({ onBack }) => {
       const nextConnections = normalizeConnections(payload);
       setConnections(nextConnections);
       setStatusError(typeof payload.error === 'string' ? payload.error : '');
+      if (typeof payload.isTranslocated === 'boolean') {
+        setIsTranslocated(payload.isTranslocated);
+      }
       const rawStatus = String(payload.status ?? '').toLowerCase();
       if (rawStatus === 'error' || payload.error) setStatus('error');
       else if (rawStatus === 'starting') setStatus('starting');
@@ -280,7 +284,21 @@ const AgentAccessView: React.FC<AgentAccessViewProps> = ({ onBack }) => {
             )}
           </section>
 
-        {enabledAndHealthy && (
+        {enabledAndHealthy && isTranslocated && (
+          <section style={translocatedNoticeStyle} aria-label="Move to Applications">
+            <p style={translocatedTextStyle}>Move Flumen to Applications to connect agents.</p>
+            <button
+              className="agent-control"
+              type="button"
+              onClick={() => NativeBridge.moveToApplications()}
+              style={primaryButtonStyle}
+            >
+              Move to Applications
+            </button>
+          </section>
+        )}
+
+        {enabledAndHealthy && !isTranslocated && (
           <section style={sectionStyle} aria-label="Connect an agent">
             <button
               className="agent-control"
@@ -421,6 +439,8 @@ const confirmStyle: React.CSSProperties = { display: 'flex', flexDirection: 'col
 const confirmActionsStyle: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 10 };
 
 const sectionStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 8 };
+const translocatedNoticeStyle: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 12, padding: '14px 16px', borderRadius: theme.radii.button, background: theme.colors.surface, border: `1px solid ${theme.colors.border}` };
+const translocatedTextStyle: React.CSSProperties = { margin: 0, fontSize: '0.8rem', lineHeight: 1.45, color: theme.colors.text.primary };
 const rowSectionStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, paddingTop: 16, borderTop: `1px solid ${theme.colors.border}` };
 const rowTitleStyle: React.CSSProperties = { color: theme.colors.text.primary, fontSize: '0.85rem', fontWeight: 500 };
 const helperStyle: React.CSSProperties = { margin: '2px 0 0', fontSize: '0.7rem', lineHeight: 1.45, color: theme.colors.text.muted };

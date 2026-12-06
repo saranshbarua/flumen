@@ -17,6 +17,7 @@ vi.mock('../services/nativeBridge', () => ({
     addToCursor: vi.fn(),
     openAgentSetupGuide: vi.fn(),
     copyAgentServerCommand: vi.fn(),
+    moveToApplications: vi.fn(),
   },
 }));
 
@@ -106,6 +107,17 @@ describe('AgentAccessView', () => {
     expect(screen.queryByText(/Off applies changes immediately/)).toBeNull();
     expect(screen.queryByText(/Manual setup/)).toBeNull();
     expect(screen.getByText(/Paste into your agent’s MCP settings/)).toBeTruthy();
+  });
+
+  it('replaces config buttons with a Move to Applications prompt while translocated', () => {
+    render(<AgentAccessView onBack={vi.fn()} />);
+    emit('agentAccessSettings', { enabled: true });
+    emit('agentConnectionStatus', { status: 'ready', enabled: true, isTranslocated: true, connections: [] });
+    expect(screen.getByText('Move Flumen to Applications to connect agents.')).toBeTruthy();
+    expect(screen.queryByText('Copy configuration')).toBeNull();
+    expect(screen.queryByText('Install in Cursor')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Move to Applications' }));
+    expect(NativeBridge.moveToApplications).toHaveBeenCalledTimes(1);
   });
 });
 

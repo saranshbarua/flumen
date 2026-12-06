@@ -30,6 +30,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
         } else {
             print("AppDelegate: Running outside of a proper .app bundle. Notifications disabled to prevent crash.")
         }
+
+        AppMoveManager.shared.checkInstallLocationOnLaunch()
     }
     
     // Explicitly allow banners even when the app is active, honoring silent notifications.
