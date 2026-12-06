@@ -22,7 +22,7 @@ vi.mock('../../services/nativeBridge', () => ({
     db_exportCSV: vi.fn(),
     startTimerActivity: vi.fn(),
     endTimerActivity: vi.fn(),
-    playClickSound: vi.fn(),
+    playSound: vi.fn(),
     saveState: vi.fn(),
     loadState: vi.fn(),
     hideWindow: vi.fn(),

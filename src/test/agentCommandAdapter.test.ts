@@ -17,7 +17,7 @@ vi.mock('../services/nativeBridge', () => ({
     stopNativeTimer: vi.fn(),
     updateMenuBar: vi.fn(),
     showNotification: vi.fn(),
-    playClickSound: vi.fn(),
+    playSound: vi.fn(),
   },
 }));
 
