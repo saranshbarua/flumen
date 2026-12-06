@@ -1,6 +1,5 @@
 import WebKit
 import UserNotifications
-import AudioToolbox
 import AppKit
 import UniformTypeIdentifiers
 import FlumenCore
@@ -13,6 +12,7 @@ class Bridge: NSObject, WKScriptMessageHandler {
     init(windowController: WindowController) {
         self.windowController = windowController
         super.init()
+        SoundPlayer.shared.preloadAll()
         AgentAccessCoordinator.shared.attach(bridge: self)
     }
 
@@ -43,7 +43,8 @@ class Bridge: NSObject, WKScriptMessageHandler {
         case "showNotification":
             let title = body["title"] as? String ?? ""
             let content = body["body"] as? String ?? ""
-            showNativeNotification(title: title, body: content)
+            let silent = body["silent"] as? Bool ?? false
+            showNativeNotification(title: title, body: content, silent: silent)
 
         case "saveState":
             if let state = body["state"] as? String {
@@ -53,6 +54,8 @@ class Bridge: NSObject, WKScriptMessageHandler {
         case "loadState":
             let state = UserDefaults.standard.string(forKey: "pomodoroState") ?? ""
             sendToJS(action: "loadedState", data: ["state": state])
+            let isVisible = windowController?.isPopoverVisible ?? false
+            sendToJS(action: "windowVisibilityChanged", data: ["visible": isVisible])
 
         case "db_loadInitialData":
             loadInitialData()
@@ -150,11 +153,10 @@ class Bridge: NSObject, WKScriptMessageHandler {
             sendToJS(action: "pinnedStateChanged", data: ["isPinned": isPinned])
         case "beginWindowDrag":
             windowController?.beginPinnedDrag()
-        case "playClickSound":
-            if let soundUrl = Bundle.main.url(forResource: "click", withExtension: "mp3") {
-                NSSound(contentsOf: soundUrl, byReference: true)?.play()
-            } else {
-                NSSound(named: "Tink")?.play()
+        case "playSound":
+            if let cue = body["cue"] as? String {
+                let volume = (body["volume"] as? NSNumber)?.doubleValue ?? 1.0
+                SoundPlayer.shared.play(cue: cue, volume: volume)
             }
         case "startTimerActivity":
             if let appDelegate = NSApp.delegate as? AppDelegate {
@@ -176,7 +178,7 @@ class Bridge: NSObject, WKScriptMessageHandler {
         }
     }
 
-    private func showNativeNotification(title: String, body: String) {
+    private func showNativeNotification(title: String, body: String, silent: Bool = false) {
         guard Bundle.main.bundleIdentifier != nil else {
             print("Bridge: Cannot show notification - no bundle identifier found (origin null error).")
             return
@@ -185,7 +187,11 @@ class Bridge: NSObject, WKScriptMessageHandler {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        content.sound = .default
+        if silent || !SoundPreferences.isSoundEnabled() {
+            content.sound = nil
+        } else {
+            content.sound = .default
+        }
 
         let request = UNNotificationRequest(
             identifier: UUID().uuidString,

@@ -987,12 +987,17 @@ final class AgentAccessCoordinator: @unchecked Sendable {
     }
 
     private func notifyProposal(_ summary: [String: Any]) {
+        guard Bundle.main.bundleIdentifier != nil else { return }
         let title = summary["title"] as? String ?? "Agent proposal"
         let body = summary["summary"] as? String ?? "An agent is waiting for confirmation in Flumen."
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        content.sound = .default
+        if SoundPreferences.isSoundEnabled() {
+            content.sound = UNNotificationSound(named: UNNotificationSoundName("zen-notification.caf"))
+        } else {
+            content.sound = nil
+        }
         let request = UNNotificationRequest(
             identifier: "agent-proposal-\(summary["requestId"] as? String ?? UUID().uuidString)",
             content: content,

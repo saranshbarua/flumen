@@ -125,7 +125,9 @@ plutil -replace CFBundleVersion -string "$BUILD_NUMBER" "$CONTENTS_DIR/Info.plis
 echo "📂 Copying React bundle and audio..."
 mkdir -p "$RESOURCES_DIR/dist"
 cp -R dist/* "$RESOURCES_DIR/dist/"
-cp src/assets/click.mp3 "$RESOURCES_DIR/"
+mkdir -p "$RESOURCES_DIR/Sounds"
+cp macos/Pomodoro/Sources/Sounds/*.mp3 "$RESOURCES_DIR/Sounds/"
+cp macos/Pomodoro/Sources/Sounds/zen-notification.caf "$RESOURCES_DIR/"
 
 # 7. Sign nested components before the app bundle.
 if [ "$SIGNING_IDENTITY" = "-" ]; then

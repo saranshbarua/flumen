@@ -3,6 +3,7 @@ import { usePomodoroStore } from '../state/pomodoroStore';
 import { useTaskStore } from '../state/taskStore';
 import { initPersistence } from '../services/persistence';
 import { NativeBridge } from '../services/nativeBridge';
+import { playSound, setPopoverVisible } from '../services/sound';
 import TimerView from './TimerView';
 import Controls from './Controls';
 import SettingsView from './SettingsView';
@@ -188,7 +189,6 @@ const App: React.FC = () => {
           if (timerStatus === 'running') {
             pauseTimer();
           } else {
-            if (config.soundEnabled) NativeBridge.playClickSound();
             startTimer();
           }
           break;
@@ -207,15 +207,29 @@ const App: React.FC = () => {
     };
 
     const handleWindowHidden = () => {
+      setPopoverVisible(false);
       setShowSettings(false);
       setShowReports(false);
       setShowTasks(false);
       setDragHandleTooltip(null);
     };
 
+    const handleWindowShown = () => {
+      setPopoverVisible(true);
+    };
+
+    const handleWindowVisibilityChanged = (event: Event) => {
+      const visible = (event as CustomEvent)?.detail?.visible;
+      if (typeof visible === 'boolean') {
+        setPopoverVisible(visible);
+      }
+    };
+
     window.addEventListener('native:menuAction' as any, handleMenuAction);
     window.addEventListener('task-completed' as any, handleTaskCompletion);
     window.addEventListener('native:windowHidden' as any, handleWindowHidden);
+    window.addEventListener('native:windowShown' as any, handleWindowShown);
+    window.addEventListener('native:windowVisibilityChanged' as any, handleWindowVisibilityChanged);
     window.addEventListener('native:agentCommand' as any, handleNativeAgentCommand);
     
     // Handle app activation to catch up on timer state
@@ -234,10 +248,12 @@ const App: React.FC = () => {
       window.removeEventListener('native:menuAction' as any, handleMenuAction);
       window.removeEventListener('task-completed' as any, handleTaskCompletion);
       window.removeEventListener('native:windowHidden' as any, handleWindowHidden);
+      window.removeEventListener('native:windowShown' as any, handleWindowShown);
+      window.removeEventListener('native:windowVisibilityChanged' as any, handleWindowVisibilityChanged);
       window.removeEventListener('native:agentCommand' as any, handleNativeAgentCommand);
       window.removeEventListener('native:appDidBecomeActive' as any, handleAppActivation);
     };
-  }, [timerStatus, startTimer, pauseTimer, skipTimer, resetTimer, config.soundEnabled, tick]);
+  }, [timerStatus, startTimer, pauseTimer, skipTimer, resetTimer, tick]);
 
   // Agent proposals: native owns the pending set; this queue mirrors it and keeps
   // approved cards on screen until native reports whether the write landed.
@@ -252,7 +268,17 @@ const App: React.FC = () => {
     };
     const handleSettled = (event: Event) => {
       const detail = (event as CustomEvent).detail as ProposalSettlement | undefined;
-      if (detail?.requestId) setAgentProposals((queue) => settleProposal(queue, detail));
+      if (detail?.requestId) {
+        setAgentProposals((queue) => {
+          const existing = queue.find((item) => item.requestId === detail.requestId);
+          const next = settleProposal(queue, detail);
+          const updated = next.find((item) => item.requestId === detail.requestId);
+          if (existing?.phase !== 'failed' && updated?.phase === 'failed') {
+            playSound('error', usePomodoroStore.getState().config);
+          }
+          return next;
+        });
+      }
     };
 
     window.addEventListener('native:agentProposal', handleProposal);
@@ -305,7 +331,6 @@ const App: React.FC = () => {
         if (timerStatus === 'running') {
           pauseTimer();
         } else {
-          if (config.soundEnabled) NativeBridge.playClickSound();
           startTimer();
         }
       } else if (event.code === 'Escape') {
@@ -320,7 +345,7 @@ const App: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [timerStatus, startTimer, pauseTimer, config.soundEnabled, isPinned]);
+  }, [timerStatus, startTimer, pauseTimer, isPinned]);
 
   const getThemeColor = () => {
     if (isCelebrating) return '#FFD700'; // Gold celebration glow

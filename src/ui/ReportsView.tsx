@@ -14,6 +14,8 @@ import {
 } from '../state/statsStore';
 import { theme } from './theme';
 import { NativeBridge } from '../services/nativeBridge';
+import { playSound } from '../services/sound';
+import { usePomodoroStore } from '../state/pomodoroStore';
 import LogTimeView from './LogTimeView';
 
 interface ReportsViewProps {
@@ -169,6 +171,7 @@ const ReportsView: React.FC<ReportsViewProps> = ({ onClose }) => {
         setExportStatus('idle');
         if (error !== 'User cancelled') {
           console.error('CSV Export failed:', error);
+          playSound('error', usePomodoroStore.getState().config);
         }
       }
     };

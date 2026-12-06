@@ -41,7 +41,7 @@ let package = Package(
             exclude: ["AppIcon.icns"],
             resources: [
                 .copy("dist"),
-                .process("click.mp3"),
+                .copy("Sounds"),
                 .process("FlumenMenu18Template.png"),
                 .process("FlumenMenu18Template@2x.png"),
                 .process("FlumenMenu18Template@3x.png")

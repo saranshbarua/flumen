@@ -123,6 +123,10 @@ class WindowController: NSWindowController {
         }
     }
 
+    var isPopoverVisible: Bool {
+        panel.isVisible && panel.alphaValue > 0
+    }
+
     init() {
         // Use PomodoroPanel to allow it to become key (necessary for text input)
         let panel = PomodoroPanel(
@@ -296,8 +300,9 @@ class WindowController: NSWindowController {
             startMonitoring()
         }
         
-        // Send current pinned state to JS
+        // Send current pinned state and visibility to JS
         bridge?.sendToJS(action: "pinnedStateChanged", data: ["isPinned": isPinned])
+        bridge?.sendToJS(action: "windowShown", data: [:])
     }
 
     func hide() {

@@ -2,8 +2,17 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Project, Task, useTaskStore } from '../state/taskStore';
 import { useStatsStore } from '../state/statsStore';
 import { usePomodoroStore } from '../state/pomodoroStore';
+import { playSound } from '../services/sound';
 import DateTimeField from './DateTimeField';
 import { theme } from './theme';
+
+const SILENT_LOG_ERROR_CODES = new Set([
+  'validation_error',
+  'activity_overlap',
+  'duplicate_activity',
+]);
+
+const isUnexpectedLogError = (code?: string): boolean => !code || !SILENT_LOG_ERROR_CODES.has(code);
 
 export type ManualTimeMode = 'duration' | 'interval';
 
@@ -232,12 +241,16 @@ const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
 
     setSubmitting(false);
     if (response.ok) {
+      playSound('checkpoint', usePomodoroStore.getState().config);
       setConfirmed(true);
       closeTimerRef.current = window.setTimeout(() => {
         if (mountedRef.current) onClose();
       }, 650);
     } else {
       setSubmitError(response.message);
+      if (isUnexpectedLogError(response.code)) {
+        playSound('error', usePomodoroStore.getState().config);
+      }
     }
   };
 
