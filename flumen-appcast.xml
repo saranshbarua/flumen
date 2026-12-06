@@ -3,6 +3,14 @@
     <channel>
         <title>Flumen – Focus Timer for Mac</title>
         <item>
+            <title>2.5.0</title>
+            <pubDate>Sun, 06 Dec 2026 13:52:07 +0000</pubDate>
+            <sparkle:version>20261206.135156</sparkle:version>
+            <sparkle:shortVersionString>2.5.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>10.13</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/saranshbarua/flumen/releases/download/v2.5.0/Flumen_macOS_Universal.zip" length="9775124" type="application/octet-stream" sparkle:edSignature="HOWdPoP+xarVyCkLg3Fl9/34VL12iY+4o53CmS5zxDDXQPEeWVyRTPgalUTirJQgkYQfEO6MVA4JNB09Ys7QAA=="/>
+        </item>
+        <item>
             <title>2.4.0</title>
             <pubDate>Thu, 09 Jul 2026 14:53:17 +0000</pubDate>
             <sparkle:version>20260709.145315</sparkle:version>
