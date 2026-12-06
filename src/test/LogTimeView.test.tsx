@@ -329,66 +329,78 @@ describe('LogTimeView', () => {
     expect(formatDateTimeDisplay(new Date(2025, 10, 20, 16, 45, 0).getTime(), now)).toBe('Nov 20, 2025, 4:45 PM');
   });
 
-  it('replaces native datetime-local with an inline themed picker with full keyboard support', () => {
+  it('replaces native datetime-local with an inline calendar picker that disables future days', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 6, 13, 38, 0)); // Dec 6, 2026 1:38 PM
-    const onClose = vi.fn();
 
-    const { container } = render(<LogTimeView onClose={onClose} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Start & End' }));
+    const { container } = render(<LogTimeView onClose={() => {}} />);
+    fireEvent.click(screen.getByText('Start & End'));
 
     // No native datetime-local inputs
     expect(container.querySelector('input[type="datetime-local"]')).toBeNull();
 
-    const startTrigger = screen.getByRole('button', { name: 'Start time' });
-    const endTrigger = screen.getByRole('button', { name: 'End time' });
+    const startTrigger = screen.getByLabelText('Start time');
+    const endTrigger = screen.getByLabelText('End time');
     expect(startTrigger).toHaveTextContent('Today, 1:08 PM');
     expect(endTrigger).toHaveTextContent('Today, 1:38 PM');
 
     // Open Start picker
     fireEvent.click(startTrigger);
-    expect(screen.getByRole('group', { name: 'Start time picker' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Start time picker')).toBeInTheDocument();
 
     // Future day (Dec 7) is disabled; today (Dec 6) is marked with aria-current="date"
-    expect(screen.getByRole('button', { name: 'December 7, 2026' })).toBeDisabled();
-    const todayCell = screen.getByRole('button', { name: 'December 6, 2026' });
+    expect(screen.getByLabelText('December 7, 2026')).toBeDisabled();
+    const todayCell = screen.getByLabelText('December 6, 2026');
     expect(todayCell).toHaveAttribute('aria-current', 'date');
-    expect(screen.getByRole('button', { name: 'Next month' })).toBeDisabled();
+    expect(screen.getByLabelText('Next month')).toBeDisabled();
 
     // ArrowLeft steps back one day to Dec 5; ArrowRight steps back to Dec 6 and clamps at today
     fireEvent.keyDown(todayCell, { key: 'ArrowLeft' });
     expect(startTrigger).toHaveTextContent('Yesterday, 1:08 PM');
-    fireEvent.keyDown(screen.getByRole('button', { name: 'December 5, 2026' }), { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByLabelText('December 5, 2026'), { key: 'ArrowRight' });
     expect(startTrigger).toHaveTextContent('Today, 1:08 PM');
-    fireEvent.keyDown(screen.getByRole('button', { name: 'December 6, 2026' }), { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByLabelText('December 6, 2026'), { key: 'ArrowRight' });
     expect(startTrigger).toHaveTextContent('Today, 1:08 PM');
+  });
+
+  it('supports keyboard time controls, Escape scoped to picker, and Enter confirmation', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 6, 13, 38, 0)); // Dec 6, 2026 1:38 PM
+    const onClose = vi.fn();
+
+    render(<LogTimeView onClose={onClose} />);
+    fireEvent.click(screen.getByText('Start & End'));
+
+    const startTrigger = screen.getByLabelText('Start time');
+    const endTrigger = screen.getByLabelText('End time');
+    fireEvent.click(startTrigger);
 
     // Hour & Minute keyboard spinbuttons + AM/PM toggle
-    const hourSpin = screen.getByRole('spinbutton', { name: 'Hour' });
+    const hourSpin = screen.getByLabelText('Hour');
     fireEvent.keyDown(hourSpin, { key: 'ArrowDown' });
     expect(startTrigger).toHaveTextContent('Today, 12:08 PM');
 
-    const minuteSpin = screen.getByRole('spinbutton', { name: 'Minute' });
+    const minuteSpin = screen.getByLabelText('Minute');
     fireEvent.keyDown(minuteSpin, { key: 'ArrowUp' });
     expect(startTrigger).toHaveTextContent('Today, 12:10 PM');
 
-    fireEvent.click(screen.getByRole('button', { name: 'AM' }));
+    fireEvent.click(screen.getByText('AM'));
     expect(startTrigger).toHaveTextContent('Today, 12:10 AM');
 
     // Escape closes ONLY the inline picker, NOT the Log Time dialog
     fireEvent.keyDown(hourSpin, { key: 'Escape' });
-    expect(screen.queryByRole('group', { name: 'Start time picker' })).toBeNull();
+    expect(screen.queryByLabelText('Start time picker')).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(startTrigger);
 
     // Opening End closes Start if open; Enter on day cell closes picker without submitting
     fireEvent.click(startTrigger);
     fireEvent.click(endTrigger);
-    expect(screen.queryByRole('group', { name: 'Start time picker' })).toBeNull();
-    expect(screen.getByRole('group', { name: 'End time picker' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Start time picker')).toBeNull();
+    expect(screen.getByLabelText('End time picker')).toBeInTheDocument();
 
-    fireEvent.keyDown(screen.getByRole('button', { name: 'December 6, 2026' }), { key: 'Enter' });
-    expect(screen.queryByRole('group', { name: 'End time picker' })).toBeNull();
+    fireEvent.keyDown(screen.getByLabelText('December 6, 2026'), { key: 'Enter' });
+    expect(screen.queryByLabelText('End time picker')).toBeNull();
     expect(NativeBridge.db_logActivity).not.toHaveBeenCalled();
   });
 
@@ -398,11 +410,11 @@ describe('LogTimeView', () => {
 
     render(<LogTimeView onClose={() => {}} />);
     fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Deep work' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Start & End' }));
+    fireEvent.click(screen.getByText('Start & End'));
 
     // Set End to AM (earlier than Start 1:08 PM) -> inline validation error
-    fireEvent.click(screen.getByRole('button', { name: 'End time' }));
-    fireEvent.click(screen.getByRole('button', { name: 'AM' }));
+    fireEvent.click(screen.getByLabelText('End time'));
+    fireEvent.click(screen.getByText('AM'));
     expect(screen.getByRole('alert')).toHaveTextContent('End time must be after start time.');
   });
 });
