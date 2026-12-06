@@ -24,16 +24,21 @@ final class AppMoveManager {
         }
 
         let status = AppInstallLocation.currentStatus(bundleURL: bundleURL)
+        if !status.isTranslocated {
+            let resolvedHelperPath = ensureStableHelperSymlink(bundleURL: bundleURL, status: status)
+            if !status.needsMoveToApplications, let helperPath = resolvedHelperPath {
+                repairKnownClientConfigsIfNeeded(helperPath: helperPath)
+                return
+            }
+        }
+
         if status.needsMoveToApplications {
             guard !hasPromptedOnLaunch else { return }
             hasPromptedOnLaunch = true
             DispatchQueue.main.async {
                 self.promptToMoveToApplications(status: status)
             }
-            return
         }
-
-        repairKnownClientConfigsIfNeeded(bundleURL: bundleURL, status: status)
     }
 
     func promptToMoveToApplications(status: AppInstallStatus? = nil) {
@@ -106,10 +111,27 @@ final class AppMoveManager {
         }
     }
 
-    private func repairKnownClientConfigsIfNeeded(bundleURL: URL, status: AppInstallStatus) {
-        guard let helperPath = AppInstallLocation.stableHelperPath(bundleURL: bundleURL, status: status) else {
-            return
+    private func ensureStableHelperSymlink(bundleURL: URL, status: AppInstallStatus) -> String? {
+        guard let bundleHelper = AppInstallLocation.stableHelperPath(bundleURL: bundleURL, status: status) else {
+            return nil
         }
+        let outcome = AppInstallLocation.ensureHelperSymlink(
+            targetPath: bundleHelper,
+            bundleID: Bundle.main.bundleIdentifier
+        )
+        switch outcome {
+        case let .ready(symlinkPath):
+            return symlinkPath
+        case let .nonSymlinkConflict(path):
+            print("AppMoveManager: Refusing to overwrite non-symlink file at \(path); falling back to bundle helper.")
+            return bundleHelper
+        case let .failed(reason):
+            print("AppMoveManager: Could not create helper symlink (\(reason)); falling back to bundle helper.")
+            return bundleHelper
+        }
+    }
+
+    private func repairKnownClientConfigsIfNeeded(helperPath: String) {
         let bundleID = Bundle.main.bundleIdentifier
         DispatchQueue.global(qos: .utility).async {
             let result = MCPConfigRepair.repairDefaultCursorConfig(

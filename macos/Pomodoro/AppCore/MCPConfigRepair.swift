@@ -14,8 +14,8 @@ public struct MCPConfigRepairResult: Equatable, Sendable {
     }
 }
 
-/// Surgically repairs broken or translocated Flumen MCP entries in known client configs
-/// (e.g. `~/.cursor/mcp.json`) when Flumen launches from a stable location.
+/// Surgically repairs broken, whitespace-containing, or translocated Flumen MCP entries
+/// in known client configs (e.g. `~/.cursor/mcp.json`) when Flumen launches from a stable location.
 public enum MCPConfigRepair {
     public static func defaultCursorConfigURL(
         homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser
@@ -25,7 +25,7 @@ public enum MCPConfigRepair {
             .appendingPathComponent("mcp.json")
     }
 
-    /// Repairs `~/.cursor/mcp.json` if it exists and contains broken/translocated Flumen entries.
+    /// Repairs `~/.cursor/mcp.json` if it exists and contains broken/translocated/whitespace Flumen entries.
     @discardableResult
     public static func repairDefaultCursorConfig(
         currentHelperPath: String,
@@ -40,9 +40,10 @@ public enum MCPConfigRepair {
         )
     }
 
-    /// Inspects `configURL` and updates ONLY Flumen server entries whose `command` is translocated
-    /// or no longer exists on disk. Never modifies other MCP servers or unrelated top-level keys.
-    /// Creates a `.flumen-backup` copy before atomically replacing `configURL`.
+    /// Inspects `configURL` and updates ONLY Flumen server entries (matched by `env.FLUMEN_BUNDLE_ID`
+    /// or helper path, regardless of server key name) whose `command` is translocated, contains
+    /// whitespace, or no longer exists on disk. Never modifies other MCP servers or unrelated top-level
+    /// keys. Creates a `.flumen-backup` copy before atomically replacing `configURL`.
     @discardableResult
     public static func repair(
         configURL: URL,
@@ -66,6 +67,7 @@ public enum MCPConfigRepair {
             return MCPConfigRepairResult(repairedKeys: [], skippedReason: "invalid_or_missing_mcpServers")
         }
 
+        let targetLaunch = AppInstallLocation.mcpLaunchCommand(preferredPath: currentHelperPath)
         var repairedKeys: [String] = []
 
         for (key, value) in servers {
@@ -74,13 +76,16 @@ public enum MCPConfigRepair {
                 continue
             }
 
-            guard isFlumenEntry(serverKey: key, command: command) else {
+            let env = entry["env"] as? [String: Any]
+            let entryBundleID = env?["FLUMEN_BUNDLE_ID"] as? String
+            let existingArgs = entry["args"] as? [String] ?? []
+
+            guard isFlumenEntry(command: command, args: existingArgs, entryBundleID: entryBundleID) else {
                 continue
             }
 
             // Respect entries explicitly bound to a different Flumen bundle ID (e.g. prod vs staging).
-            if let env = entry["env"] as? [String: Any],
-               let entryBundleID = env["FLUMEN_BUNDLE_ID"] as? String,
+            if let entryBundleID,
                let currentBundleID,
                !entryBundleID.isEmpty,
                entryBundleID != currentBundleID {
@@ -89,13 +94,18 @@ public enum MCPConfigRepair {
 
             let needsRepair =
                 AppInstallLocation.isTranslocatedPath(command) ||
+                AppInstallLocation.containsWhitespace(command) ||
                 !fileExists(command)
 
-            guard needsRepair, command != currentHelperPath else {
+            let alreadyMatches = (command == targetLaunch.command && existingArgs == targetLaunch.args)
+            guard needsRepair, !alreadyMatches else {
                 continue
             }
 
-            entry["command"] = currentHelperPath
+            entry["command"] = targetLaunch.command
+            if entry["args"] != nil || !targetLaunch.args.isEmpty {
+                entry["args"] = targetLaunch.args
+            }
             servers[key] = entry
             repairedKeys.append(key)
         }
@@ -124,12 +134,17 @@ public enum MCPConfigRepair {
         }
     }
 
-    private static func isFlumenEntry(serverKey: String, command: String) -> Bool {
-        if command.hasSuffix("/Contents/Helpers/flumen-mcp") || command.hasSuffix("/Contents/MacOS/Flumen") {
+    private static func isFlumenEntry(command: String, args: [String], entryBundleID: String?) -> Bool {
+        if let entryBundleID, entryBundleID.hasPrefix("com.saranshbarua.flumen") {
             return true
         }
-        if serverKey.lowercased() == "flumen" &&
-            (command.contains("Flumen") || command.contains("flumen-mcp")) {
+        if command.hasSuffix("/Contents/Helpers/flumen-mcp") ||
+            command.hasSuffix("/Contents/MacOS/Flumen") ||
+            command.hasSuffix("/flumen-mcp") ||
+            command.hasSuffix("/flumen-mcp-staging") {
+            return true
+        }
+        if command == "/bin/sh" && args.contains(where: { $0.contains("flumen-mcp") }) {
             return true
         }
         return false

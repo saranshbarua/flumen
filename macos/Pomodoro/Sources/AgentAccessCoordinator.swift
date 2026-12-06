@@ -1328,16 +1328,33 @@ final class AgentAccessCoordinator: @unchecked Sendable {
     // MARK: - Setup helpers
 
     private func helperPath() -> String {
-        if let stable = AppInstallLocation.stableHelperPath() {
-            return stable
+        guard let bundleHelper = AppInstallLocation.stableHelperPath() else {
+            return "/Applications/Flumen.app/Contents/Helpers/flumen-mcp"
         }
-        return "/Applications/Flumen.app/Contents/Helpers/flumen-mcp"
+        let bundleID = Bundle.main.bundleIdentifier
+        if let existingSymlink = AppInstallLocation.validHelperSymlinkPath(
+            targetPath: bundleHelper,
+            bundleID: bundleID
+        ) {
+            return existingSymlink
+        }
+        switch AppInstallLocation.ensureHelperSymlink(targetPath: bundleHelper, bundleID: bundleID) {
+        case let .ready(symlinkPath):
+            return symlinkPath
+        case let .nonSymlinkConflict(path):
+            print("AgentAccessCoordinator: Refusing to overwrite non-symlink file at \(path); falling back to bundle helper.")
+            return bundleHelper
+        case let .failed(reason):
+            print("AgentAccessCoordinator: Could not create helper symlink (\(reason)); falling back to bundle helper.")
+            return bundleHelper
+        }
     }
 
     private func mcpLaunchSpec() -> [String: Any] {
-        [
-            "command": helperPath(),
-            "args": [] as [String],
+        let launch = AppInstallLocation.mcpLaunchCommand(preferredPath: helperPath())
+        return [
+            "command": launch.command,
+            "args": launch.args,
             "env": [
                 "FLUMEN_BUNDLE_ID": Bundle.main.bundleIdentifier ?? "com.saranshbarua.flumen"
             ]
