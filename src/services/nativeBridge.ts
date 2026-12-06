@@ -46,17 +46,21 @@ export const NativeBridge = {
   },
 
   /**
-   * Plays a native click sound.
+   * Plays a bundled Zen sound cue via the native Swift SoundPlayer.
    */
-  playClickSound() {
-    this.postMessage('playClickSound');
+  playSound(cue: string, volume: number) {
+    this.postMessage('playSound', { cue, volume });
   },
 
   /**
    * Shows a native notification.
    */
-  showNotification(title: string, body: string) {
-    this.postMessage('showNotification', { title, body });
+  showNotification(title: string, body: string, options?: { silent?: boolean }) {
+    this.postMessage('showNotification', {
+      title,
+      body,
+      ...(options?.silent !== undefined ? { silent: options.silent } : {}),
+    });
   },
 
   /**

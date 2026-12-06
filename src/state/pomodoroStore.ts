@@ -2,8 +2,17 @@ import { create } from 'zustand';
 import { TimerEngine, TimerState } from '../core/timerEngine';
 import { SessionManager, SessionState, SessionConfig } from '../core/sessionManager';
 import { NativeBridge } from '../services/nativeBridge';
+import {
+  BREAK_START_VOLUME_MULTIPLIER,
+  FOCUS_START_VOLUME_MULTIPLIER,
+  clampVolume,
+  isPopoverVisible,
+  playSound,
+} from '../services/sound';
 import { useTaskStore } from './taskStore';
 import { useStatsStore } from './statsStore';
+
+export type TimerActionSource = 'manual' | 'autoPilot' | 'agent';
 
 const LOG_INTERVAL_SECONDS = 60; 
 
@@ -15,7 +24,15 @@ const DEFAULT_CONFIG: SessionConfig = {
   autoStartFocus: false,
   autoStartBreaks: false,
   soundEnabled: true,
+  soundVolume: 1,
   globalHotKeyEnabled: false,
+};
+
+const getYesterdayString = (today: string): string => {
+  const [y, m, d] = today.split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().split('T')[0];
 };
 
 const MESSAGES = {
@@ -54,15 +71,17 @@ interface PomodoroStore {
   taskName: string;
   lockedTaskContext: { id: string, title: string, tag?: string, projectId?: string, estimatedPomos: number, snapshotFocusDuration: number } | null;
   lastLoggedSeconds: number; // Seconds remaining at last log
+  lastFocusDate: string | null; // YYYY-MM-DD of most recent completed focus session
+  lastStreakSoundDate: string | null; // YYYY-MM-DD when streak cue last played
 
   // Actions
-  startTimer: (startTime?: number) => void;
-  pauseTimer: () => void;
+  startTimer: (startTime?: number, options?: { source?: TimerActionSource }) => void;
+  pauseTimer: (options?: { source?: TimerActionSource }) => void;
   resetTimer: () => void;
   tick: () => void;
   setTaskName: (name: string) => void;
-  completeSession: (overflowMs?: number) => void;
-  skipTimer: () => void;
+  completeSession: (overflowMs?: number, options?: { skipped?: boolean; source?: TimerActionSource }) => void;
+  skipTimer: (options?: { source?: TimerActionSource }) => void;
   updateConfig: (config: Partial<SessionConfig>) => void;
   
   // Recovery Action
@@ -86,14 +105,28 @@ export const usePomodoroStore = create<PomodoroStore>((set, get) => ({
   taskName: '',
   lockedTaskContext: null,
   lastLoggedSeconds: DEFAULT_CONFIG.focusDuration,
+  lastFocusDate: null,
+  lastStreakSoundDate: null,
 
-  startTimer: (startTime: number = Date.now()) => {
-    const { session } = get();
+  startTimer: (startTime: number = Date.now(), options?: { source?: TimerActionSource }) => {
+    const { session, timer: prevTimer, config } = get();
+    const source = options?.source ?? 'manual';
+
+    if (source === 'manual') {
+      if (prevTimer.status === 'paused') {
+        playSound('play', config);
+      } else if (prevTimer.status === 'idle') {
+        const multiplier =
+          session.type === 'focus'
+            ? FOCUS_START_VOLUME_MULTIPLIER
+            : BREAK_START_VOLUME_MULTIPLIER;
+        playSound('start', config, multiplier);
+      }
+    }
     
     // Expert Fix: Lock in the current task metadata when a focus session starts
     if (session.type === 'focus') {
       const { tasks, activeTaskId } = useTaskStore.getState();
-      const { config } = get();
       const activeTask = tasks.find(t => t.id === activeTaskId);
       if (activeTask) {
         set({ lockedTaskContext: { 
@@ -118,8 +151,12 @@ export const usePomodoroStore = create<PomodoroStore>((set, get) => ({
     NativeBridge.startNativeTimer(endTime);
   },
 
-  pauseTimer: () => {
-    const { timer, lastLoggedSeconds, session } = get();
+  pauseTimer: (options?: { source?: TimerActionSource }) => {
+    const { timer, lastLoggedSeconds, session, config } = get();
+    const source = options?.source ?? 'manual';
+    if (timer.status === 'running' && source !== 'agent' && !isPopoverVisible()) {
+      playSound('pause', config);
+    }
     const now = Date.now();
     const nextTimer = TimerEngine.pause(timer, now);
     NativeBridge.endTimerActivity();
@@ -247,13 +284,17 @@ export const usePomodoroStore = create<PomodoroStore>((set, get) => ({
   /**
    * Manually skips the current timer and moves to the next session.
    */
-  skipTimer: () => {
-    get().completeSession();
+  skipTimer: (options?: { source?: TimerActionSource }) => {
+    get().completeSession(0, { skipped: true, source: options?.source });
   },
 
   updateConfig: (newConfig: Partial<SessionConfig>) => {
+    const sanitized: Partial<SessionConfig> = { ...newConfig };
+    if (typeof sanitized.soundVolume === 'number') {
+      sanitized.soundVolume = clampVolume(sanitized.soundVolume);
+    }
     set((state) => ({
-      config: { ...state.config, ...newConfig },
+      config: { ...state.config, ...sanitized },
     }));
     const current = get();
     if (current.timer.status === 'idle') {
@@ -261,9 +302,32 @@ export const usePomodoroStore = create<PomodoroStore>((set, get) => ({
     }
   },
 
-  completeSession: (overflowMs: number = 0) => {
-    const { session, config } = get();
+  completeSession: (overflowMs: number = 0, options?: { skipped?: boolean; source?: TimerActionSource }) => {
+    const { session, config, lastFocusDate, lastStreakSoundDate } = get();
     const currentType = session.type;
+    const skipped = options?.skipped === true;
+    const source = options?.source ?? 'manual';
+    const today = SessionManager.getTodayString();
+
+    let extendedStreakToday = false;
+    if (currentType === 'focus' && !skipped) {
+      const alreadyPlayedStreakToday = lastStreakSoundDate === today;
+      const alreadyCompletedToday = session.lastCompletedDate === today && session.totalFocusCompleted > 0;
+      if (!alreadyPlayedStreakToday && !alreadyCompletedToday) {
+        const yesterday = getYesterdayString(today);
+        const statsState = useStatsStore.getState();
+        const hadYesterdayActivity =
+          lastFocusDate === yesterday ||
+          (statsState.reports
+            ? statsState.reports.dailyStats.some((d) => d.date === yesterday && d.hours > 0) ||
+              (statsState.reports.streak >= 1 &&
+                !statsState.reports.dailyStats.some((d) => d.date === today && d.hours > 0))
+            : statsState.logs.some(
+                (log) => new Date(log.timestamp).toISOString().split('T')[0] === yesterday
+              ));
+        extendedStreakToday = hadYesterdayActivity;
+      }
+    }
     
     // Increment task if it was a focus session
     if (currentType === 'focus') {
@@ -276,7 +340,6 @@ export const usePomodoroStore = create<PomodoroStore>((set, get) => ({
       let context = get().lockedTaskContext;
       if (!context) {
         const { tasks, activeTaskId } = useTaskStore.getState();
-        const { config } = get();
         const activeTask = tasks.find(t => t.id === activeTaskId);
         if (activeTask) {
           context = { 
@@ -316,10 +379,22 @@ export const usePomodoroStore = create<PomodoroStore>((set, get) => ({
     NativeBridge.stopNativeTimer();
     NativeBridge.endTimerActivity();
 
-    // Trigger engaging notification
-    const title = currentType === 'focus' ? "Focus Session Complete" : currentType === 'shortBreak' ? "Short Break Over" : "Long Break Over";
-    const body = getRandomMessage(currentType as keyof typeof MESSAGES);
-    NativeBridge.showNotification(title, body);
+    if (skipped) {
+      if (source !== 'agent') {
+        playSound('skip-next', config);
+      }
+    } else {
+      if (currentType === 'focus') {
+        playSound(extendedStreakToday ? 'streak' : 'complete', config);
+      } else {
+        playSound('wake', config);
+      }
+
+      // Trigger engaging notification (silent so the macOS default ding does not stack on the in-app cue)
+      const title = currentType === 'focus' ? "Focus Session Complete" : currentType === 'shortBreak' ? "Short Break Over" : "Long Break Over";
+      const body = getRandomMessage(currentType as keyof typeof MESSAGES);
+      NativeBridge.showNotification(title, body, { silent: true });
+    }
     
     try {
       const next = SessionManager.getNextSession(session, config);
@@ -330,11 +405,17 @@ export const usePomodoroStore = create<PomodoroStore>((set, get) => ({
           type: next.type,
           focusInCycleCount: next.nextFocusInCycleCount,
           totalFocusCompleted: next.nextTotalFocus,
-          lastCompletedDate: SessionManager.getTodayString(),
+          lastCompletedDate: today,
         },
         timer: TimerEngine.reset(next.duration),
         lastLoggedSeconds: next.duration,
         lockedTaskContext: null, // Clear context for break
+        ...(currentType === 'focus' && !skipped
+          ? {
+              lastFocusDate: today,
+              ...(extendedStreakToday ? { lastStreakSoundDate: today } : {}),
+            }
+          : {}),
       });
 
       // Auto-pilot logic
@@ -343,8 +424,8 @@ export const usePomodoroStore = create<PomodoroStore>((set, get) => ({
         ((next.type === 'shortBreak' || next.type === 'longBreak') && config.autoStartBreaks);
 
       if (shouldAutoStart) {
-        // Start next session with overflow adjustment
-        get().startTimer(Date.now() - overflowMs);
+        // Start next session with overflow adjustment (silent auto-pilot transition)
+        get().startTimer(Date.now() - overflowMs, { source: 'autoPilot' });
         
         // If there was overflow, immediately trigger another tick to catch up on the next session
         if (overflowMs > 0) {
@@ -353,6 +434,7 @@ export const usePomodoroStore = create<PomodoroStore>((set, get) => ({
       }
     } catch (e) {
       console.error('pomodoroStore: Failed to transition session', e);
+      playSound('error', config);
     }
   },
 
@@ -366,11 +448,35 @@ export const usePomodoroStore = create<PomodoroStore>((set, get) => ({
         timer = TimerEngine.tick(timer, Date.now());
       }
 
+      const savedConfig = (saved.config ?? {}) as Partial<SessionConfig>;
+      const mergedConfig: SessionConfig = {
+        ...DEFAULT_CONFIG,
+        ...state.config,
+        ...savedConfig,
+        soundEnabled:
+          typeof savedConfig.soundEnabled === 'boolean'
+            ? savedConfig.soundEnabled
+            : state.config.soundEnabled,
+        soundVolume:
+          typeof savedConfig.soundVolume === 'number' && Number.isFinite(savedConfig.soundVolume)
+            ? clampVolume(savedConfig.soundVolume)
+            : DEFAULT_CONFIG.soundVolume,
+      };
+
       return {
         ...state,
         ...saved,
+        config: mergedConfig,
         timer,
         lastLoggedSeconds: saved.lastLoggedSeconds ?? timer.remainingSeconds,
+        lastFocusDate:
+          typeof saved.lastFocusDate === 'string' || saved.lastFocusDate === null
+            ? saved.lastFocusDate
+            : state.lastFocusDate,
+        lastStreakSoundDate:
+          typeof saved.lastStreakSoundDate === 'string' || saved.lastStreakSoundDate === null
+            ? saved.lastStreakSoundDate
+            : state.lastStreakSoundDate,
       };
     });
 

@@ -159,7 +159,7 @@ export const executeAgentCommand = (
         }
       }
 
-      usePomodoroStore.getState().startTimer(now);
+      usePomodoroStore.getState().startTimer(now, { source: 'agent' });
       return {
         ok: true,
         requestId,
@@ -174,7 +174,7 @@ export const executeAgentCommand = (
         return fail(requestId, 'timer_not_paused', 'There is no paused timer to resume.');
       }
       if (dryRun) return wouldApply();
-      pomodoro.startTimer(now);
+      pomodoro.startTimer(now, { source: 'agent' });
       return { ok: true, requestId, data: { resumedAt: now } };
 
     case 'pause':
@@ -184,7 +184,7 @@ export const executeAgentCommand = (
         return fail(requestId, 'timer_not_running', 'There is no running timer to pause.');
       }
       if (dryRun) return wouldApply();
-      pomodoro.pauseTimer();
+      pomodoro.pauseTimer({ source: 'agent' });
       return { ok: true, requestId, data: { pausedAt: now } };
 
     case 'finish':
@@ -194,7 +194,7 @@ export const executeAgentCommand = (
         return fail(requestId, 'timer_not_active', 'There is no active timer to finish.');
       }
       if (dryRun) return wouldApply();
-      pomodoro.skipTimer();
+      pomodoro.skipTimer({ source: 'agent' });
       return { ok: true, requestId, data: { finishedAt: now } };
 
     case 'complete_task': {

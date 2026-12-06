@@ -56,6 +56,15 @@ const SettingsView: React.FC<SettingsViewProps> = ({ onClose }) => {
     updateConfig({ [key]: !config[key] });
   };
 
+  const volumePercent = Math.round((config.soundVolume ?? 1) * 100);
+
+  const handleVolumeChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const percent = Number(event.target.value);
+    if (Number.isFinite(percent)) {
+      updateConfig({ soundVolume: Math.min(100, Math.max(0, percent)) / 100 });
+    }
+  };
+
   const adjustLongBreakInterval = (delta: number) => {
     const newValue = Math.max(1, Math.min(10, config.sessionsUntilLongBreak + delta));
     updateConfig({ sessionsUntilLongBreak: newValue });
@@ -126,6 +135,40 @@ const SettingsView: React.FC<SettingsViewProps> = ({ onClose }) => {
           @keyframes slideIn {
             from { transform: translateY(100%); opacity: 0; }
             to { transform: translateY(0); opacity: 1; }
+          }
+          .flumen-volume-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 4px;
+            border-radius: 999px;
+            outline: none;
+            margin: 0;
+          }
+          .flumen-volume-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #FFFFFF;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+            border: none;
+            transition: transform 0.15s ease;
+          }
+          .flumen-volume-slider:not(:disabled)::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+          }
+          .flumen-volume-slider::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #FFFFFF;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+            border: none;
+          }
+          .flumen-volume-slider:focus-visible::-webkit-slider-thumb {
+            box-shadow: 0 0 0 2px ${theme.colors.focus.primary};
           }
         `}
       </style>
@@ -281,17 +324,53 @@ const SettingsView: React.FC<SettingsViewProps> = ({ onClose }) => {
             </button>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-              <span style={{ fontSize: '0.85rem', fontWeight: '500', color: 'white' }}>Sound Effects</span>
-              <span style={{ fontSize: '0.7rem', color: theme.colors.text.muted }}>Play sound on start</span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '0.85rem', fontWeight: '500', color: 'white' }}>Sound</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={config.soundEnabled}
+                aria-label="Sound"
+                onClick={() => toggleAutoPilot('soundEnabled')}
+                style={toggleButtonStyle(config.soundEnabled)}
+              >
+                <div style={toggleKnobStyle(config.soundEnabled)} />
+              </button>
             </div>
-            <button 
-              onClick={() => toggleAutoPilot('soundEnabled')}
-              style={toggleButtonStyle(config.soundEnabled)}
-            >
-              <div style={toggleKnobStyle(config.soundEnabled)} />
-            </button>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              opacity: config.soundEnabled ? 1 : 0.35,
+              transition: 'opacity 0.2s ease',
+            }}>
+              <input
+                type="range"
+                className="flumen-volume-slider"
+                aria-label="Sound volume"
+                min={0}
+                max={100}
+                step={1}
+                value={volumePercent}
+                disabled={!config.soundEnabled}
+                onChange={handleVolumeChange}
+                style={{
+                  background: `linear-gradient(to right, ${config.soundEnabled ? theme.colors.focus.primary : 'rgba(255, 255, 255, 0.35)'} 0%, ${config.soundEnabled ? theme.colors.focus.primary : 'rgba(255, 255, 255, 0.35)'} ${volumePercent}%, rgba(255, 255, 255, 0.1) ${volumePercent}%, rgba(255, 255, 255, 0.1) 100%)`,
+                  cursor: config.soundEnabled ? 'pointer' : 'default',
+                }}
+              />
+              <span style={{
+                fontSize: '0.75rem',
+                fontWeight: '600',
+                color: theme.colors.text.secondary,
+                fontVariantNumeric: 'tabular-nums',
+                minWidth: '32px',
+                textAlign: 'right',
+              }}>
+                {volumePercent}%
+              </span>
+            </div>
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

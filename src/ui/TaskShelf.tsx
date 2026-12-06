@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { theme } from './theme';
 import { useTaskStore, Task, Project, filterProjectSuggestions } from '../state/taskStore';
 import { usePomodoroStore } from '../state/pomodoroStore';
-import { NativeBridge } from '../services/nativeBridge';
+import { playSound } from '../services/sound';
 
 interface TaskShelfProps {
   isOpen: boolean;
@@ -256,7 +256,7 @@ const TaskShelf: React.FC<TaskShelfProps> = ({ isOpen, onClose }) => {
   const handleToggle = (id: string) => {
     const task = tasks.find(t => t.id === id);
     if (!task?.isCompleted) {
-      NativeBridge.playClickSound();
+      playSound('check', usePomodoroStore.getState().config);
       window.dispatchEvent(new CustomEvent('task-completed', { detail: { id } }));
     }
     toggleTask(id);
@@ -273,7 +273,6 @@ const TaskShelf: React.FC<TaskShelfProps> = ({ isOpen, onClose }) => {
     if (editingTaskId && tasks.find((t) => t.id === editingTaskId)?.isCompleted) {
       setEditingTaskId(null);
     }
-    NativeBridge.playClickSound();
     clearCompletedTasks();
   };
 
