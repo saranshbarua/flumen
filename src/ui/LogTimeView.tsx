@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Project, Task, useTaskStore } from '../state/taskStore';
 import { useStatsStore } from '../state/statsStore';
 import { usePomodoroStore } from '../state/pomodoroStore';
+import DateTimeField from './DateTimeField';
 import { theme } from './theme';
 
 export type ManualTimeMode = 'duration' | 'interval';
@@ -54,9 +55,10 @@ export const validateManualTime = (draft: ManualTimeDraft, now = Date.now()): Ma
   };
 };
 
-const toLocalInput = (date: Date) => {
-  const offset = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+const toMinuteTimestamp = (timestamp: number) => {
+  const date = new Date(timestamp);
+  date.setSeconds(0, 0);
+  return date.getTime();
 };
 
 const FOCUSABLE_SELECTOR =
@@ -76,8 +78,9 @@ const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
   const [durationInput, setDurationInput] = useState('30');
   const [taskId, setTaskId] = useState('');
   const [projectId, setProjectId] = useState('');
-  const [startValue, setStartValue] = useState(() => toLocalInput(new Date(Date.now() - 30 * 60_000)));
-  const [endValue, setEndValue] = useState(() => toLocalInput(new Date()));
+  const [startTimestamp, setStartTimestamp] = useState(() => toMinuteTimestamp(Date.now() - 30 * 60_000));
+  const [endTimestamp, setEndTimestamp] = useState(() => toMinuteTimestamp(Date.now()));
+  const [openPicker, setOpenPicker] = useState<'start' | 'end' | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [titleTouched, setTitleTouched] = useState(false);
   const [timeTouched, setTimeTouched] = useState(false);
@@ -116,12 +119,12 @@ const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
         mode,
         title,
         durationMinutes: parsedDuration,
-        startedAt: startValue ? new Date(startValue).getTime() : undefined,
-        endedAt: endValue ? new Date(endValue).getTime() : undefined,
+        startedAt: startTimestamp,
+        endedAt: endTimestamp,
         task,
         project,
       }),
-    [mode, title, parsedDuration, startValue, endValue, task, project]
+    [mode, title, parsedDuration, startTimestamp, endTimestamp, task, project]
   );
 
   const displayedError = useMemo(() => {
@@ -135,8 +138,8 @@ const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
           mode,
           title: 'placeholder',
           durationMinutes: parsedDuration,
-          startedAt: startValue ? new Date(startValue).getTime() : undefined,
-          endedAt: endValue ? new Date(endValue).getTime() : undefined,
+          startedAt: startTimestamp,
+          endedAt: endTimestamp,
           task,
           project,
         });
@@ -145,7 +148,7 @@ const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
       return '';
     }
     return timeTouched || titleTouched ? validation.message : '';
-  }, [submitError, validation, submitted, title, titleTouched, timeTouched, mode, parsedDuration, startValue, endValue, task, project]);
+  }, [submitError, validation, submitted, title, titleTouched, timeTouched, mode, parsedDuration, startTimestamp, endTimestamp, task, project]);
 
   const clearSubmitError = () => {
     setSubmitError('');
@@ -197,8 +200,8 @@ const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
       mode,
       title,
       durationMinutes: parsedDuration,
-      startedAt: startValue ? new Date(startValue).getTime() : undefined,
-      endedAt: endValue ? new Date(endValue).getTime() : undefined,
+      startedAt: startTimestamp,
+      endedAt: endTimestamp,
       task,
       project,
     });
@@ -274,6 +277,7 @@ const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
             aria-pressed={mode === 'duration'}
             onClick={() => {
               clearSubmitError();
+              setOpenPicker(null);
               setMode('duration');
             }}
             style={segmentStyle(mode === 'duration')}
@@ -286,6 +290,7 @@ const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
             aria-pressed={mode === 'interval'}
             onClick={() => {
               clearSubmitError();
+              setOpenPicker(null);
               setMode('interval');
             }}
             style={segmentStyle(mode === 'interval')}
@@ -330,36 +335,30 @@ const LogTimeView: React.FC<LogTimeViewProps> = ({ onClose }) => {
           </div>
         ) : (
           <div style={intervalStackStyle}>
-            <label style={fieldRowStyle}>
-              <span style={fieldLabelStyle}>Start</span>
-              <input
-                className="log-time-input"
-                aria-label="Start time"
-                type="datetime-local"
-                value={startValue}
-                onChange={(event) => {
-                  setTimeTouched(true);
-                  clearSubmitError();
-                  setStartValue(event.target.value);
-                }}
-                style={dateInputStyle}
-              />
-            </label>
-            <label style={fieldRowStyle}>
-              <span style={fieldLabelStyle}>End</span>
-              <input
-                className="log-time-input"
-                aria-label="End time"
-                type="datetime-local"
-                value={endValue}
-                onChange={(event) => {
-                  setTimeTouched(true);
-                  clearSubmitError();
-                  setEndValue(event.target.value);
-                }}
-                style={dateInputStyle}
-              />
-            </label>
+            <DateTimeField
+              label="Start"
+              ariaLabel="Start time"
+              value={startTimestamp}
+              open={openPicker === 'start'}
+              onOpenChange={(nextOpen) => setOpenPicker(nextOpen ? 'start' : null)}
+              onChange={(nextTimestamp) => {
+                setTimeTouched(true);
+                clearSubmitError();
+                setStartTimestamp(nextTimestamp);
+              }}
+            />
+            <DateTimeField
+              label="End"
+              ariaLabel="End time"
+              value={endTimestamp}
+              open={openPicker === 'end'}
+              onOpenChange={(nextOpen) => setOpenPicker(nextOpen ? 'end' : null)}
+              onChange={(nextTimestamp) => {
+                setTimeTouched(true);
+                clearSubmitError();
+                setEndTimestamp(nextTimestamp);
+              }}
+            />
           </div>
         )}
 
@@ -445,15 +444,20 @@ const panelStyles = `
   }
   .log-time-control,
   .log-time-input {
-    transition: border-color 180ms ${SPRING}, background-color 180ms ${SPRING}, opacity 180ms ${SPRING}, transform 180ms ${SPRING};
+    transition: border-color 180ms ${SPRING}, box-shadow 180ms ${SPRING}, background-color 180ms ${SPRING}, opacity 180ms ${SPRING}, transform 180ms ${SPRING};
   }
   .log-time-control:not(:disabled):active {
     transform: scale(0.98);
   }
-  .log-time-control:focus-visible,
+  .log-time-input:focus,
   .log-time-input:focus-visible {
-    outline: 2px solid ${theme.colors.focus.primary};
-    outline-offset: 2px;
+    outline: none;
+    border-color: ${theme.colors.focus.primary} !important;
+    box-shadow: inset 0 0 0 1px ${theme.colors.focus.primary};
+  }
+  .log-time-control:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px ${theme.colors.focus.primary};
   }
   .log-time-input::placeholder {
     color: rgba(255, 255, 255, 0.38);
@@ -516,6 +520,8 @@ const formStyle: React.CSSProperties = {
   flex: 1,
   minHeight: 0,
   overflowY: 'auto',
+  padding: 4,
+  margin: -4,
 };
 
 const segmentedStyle: React.CSSProperties = {
@@ -584,26 +590,6 @@ const intervalStackStyle: React.CSSProperties = {
   flexDirection: 'column',
   gap: 8,
   flexShrink: 0,
-};
-
-const fieldRowStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 5,
-};
-
-const fieldLabelStyle: React.CSSProperties = {
-  color: theme.colors.text.secondary,
-  fontSize: 11,
-  fontWeight: 600,
-  paddingLeft: 2,
-};
-
-const dateInputStyle: React.CSSProperties = {
-  ...inputStyle,
-  fontFamily: theme.fonts.display,
-  fontVariantNumeric: 'tabular-nums',
-  fontSize: 12,
 };
 
 const associationsGroupStyle: React.CSSProperties = {
