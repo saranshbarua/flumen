@@ -16,12 +16,29 @@ class StatusBarController {
 
     private func setupButton() {
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "timer", accessibilityDescription: "Flumen")
+            button.image = Self.flumenMenuBarImage()
+            button.imagePosition = .imageLeading
+            button.imageScaling = .scaleProportionallyDown
             button.action = #selector(handleAction(_:))
             button.target = self
             // Support both left and right clicks
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
+    }
+
+    /// Template Flumen mark for the menu bar (system tints for Light/Dark appearance).
+    private static func flumenMenuBarImage() -> NSImage {
+        let pointSize = NSSize(width: 18, height: 18)
+        // Use Bundle.main only — packaged apps copy icons into Contents/Resources.
+        // Do not touch Bundle.module: it fatal-errors when Flumen_Flumen.bundle
+        // is absent from the .app (SPM resource accessor assertion).
+        if let image = Bundle.main.image(forResource: NSImage.Name("FlumenMenu18Template")) {
+            image.size = pointSize
+            image.isTemplate = true
+            image.accessibilityDescription = "Flumen"
+            return image
+        }
+        return NSImage(systemSymbolName: "timer", accessibilityDescription: "Flumen")!
     }
 
     @objc func handleAction(_ sender: Any?) {
@@ -107,11 +124,29 @@ class StatusBarController {
         }
     }
     
+    func revealWindow() {
+        windowController.reveal(relativeTo: getAnchorRect())
+    }
+
     func getAnchorRect() -> NSRect {
         if let button = statusItem.button {
             return button.window?.convertToScreen(button.frame) ?? .zero
         }
         return .zero
+    }
+
+    /// Shows a short confirmation in the menu bar, unless a countdown owns the title.
+    func flashTitle(_ title: String) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.nativeTimer == nil, let button = self.statusItem.button else { return }
+            let previous = button.title
+            button.title = title
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                if self?.statusItem.button?.title == title {
+                    self?.statusItem.button?.title = previous
+                }
+            }
+        }
     }
 
     func updateTitle(_ title: String) {

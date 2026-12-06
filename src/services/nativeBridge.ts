@@ -1,6 +1,27 @@
 /**
  * Encapsulates communication with the native Swift layer.
  */
+export interface ActivityProvenance {
+  origin?: 'timer' | 'manual' | 'agent';
+  durationSource?: 'observed' | 'user_supplied' | 'inferred';
+  createdAt?: number;
+  startedAt?: number;
+  endedAt?: number;
+  proposalId?: string;
+}
+
+export interface AgentAccessSettings {
+  enabled: boolean;
+  readFocusData: boolean;
+  allowProposals: boolean;
+  /** Privacy step completed at least once for this consent generation. */
+  privacyAcknowledged?: boolean;
+  /** Bumped when consent copy materially changes and must be re-shown. */
+  consentVersion?: number;
+  /** When true, skip the enable consent sheet on later turn-ons. */
+  skipConsentPrompt?: boolean;
+}
+
 export const NativeBridge = {
   /**
    * Sends a message to the native Swift layer.
@@ -25,17 +46,21 @@ export const NativeBridge = {
   },
 
   /**
-   * Plays a native click sound.
+   * Plays a bundled Zen sound cue via the native Swift SoundPlayer.
    */
-  playClickSound() {
-    this.postMessage('playClickSound');
+  playSound(cue: string, volume: number) {
+    this.postMessage('playSound', { cue, volume });
   },
 
   /**
    * Shows a native notification.
    */
-  showNotification(title: string, body: string) {
-    this.postMessage('showNotification', { title, body });
+  showNotification(title: string, body: string, options?: { silent?: boolean }) {
+    this.postMessage('showNotification', {
+      title,
+      body,
+      ...(options?.silent !== undefined ? { silent: options.silent } : {}),
+    });
   },
 
   /**
@@ -83,8 +108,30 @@ export const NativeBridge = {
     this.postMessage('db_incrementPomos', { id });
   },
 
-  db_logActivity(duration: number, taskId: string | null, taskTitle: string | null, tag: string | null, isCompletion: boolean, projectId?: string | null, estimatedPomos: number = 1, snapshotFocusDuration: number = 1500) {
-    this.postMessage('db_logActivity', { duration, taskId, taskTitle, tag, isCompletion, projectId, estimatedPomos, snapshotFocusDuration });
+  db_logActivity(
+    duration: number,
+    taskId: string | null,
+    taskTitle: string | null,
+    tag: string | null,
+    isCompletion: boolean,
+    projectId?: string | null,
+    estimatedPomos: number = 1,
+    snapshotFocusDuration: number = 1500,
+    provenance?: ActivityProvenance,
+    requestId?: string
+  ) {
+    this.postMessage('db_logActivity', {
+      duration,
+      taskId,
+      taskTitle,
+      tag,
+      isCompletion,
+      projectId,
+      estimatedPomos,
+      snapshotFocusDuration,
+      provenance,
+      ...(requestId ? { requestId } : {}),
+    });
   },
 
   db_getReports() {
@@ -101,6 +148,72 @@ export const NativeBridge = {
 
   db_exportCSV() {
     this.postMessage('db_exportCSV');
+  },
+
+  /**
+   * --- Agent Access ---
+   *
+   * Native may answer these requests through the corresponding
+   * native:agentAccessSettings / native:agentConnectionStatus events.
+   */
+  getAgentAccessSettings() {
+    this.postMessage('getAgentAccessSettings');
+  },
+
+  setAgentAccessSettings(settings: Partial<AgentAccessSettings>) {
+    this.postMessage('setAgentAccessSettings', { settings });
+  },
+
+  getAgentConnectionStatus() {
+    this.postMessage('getAgentConnectionStatus');
+  },
+
+  addToCursor() {
+    this.postMessage('agentAddToCursor');
+  },
+
+  copyAgentConfiguration() {
+    this.postMessage('agentCopyConfiguration');
+  },
+
+  copyAgentServerCommand() {
+    this.postMessage('agentCopyServerCommand');
+  },
+
+  moveToApplications() {
+    this.postMessage('agentMoveToApplications');
+  },
+
+  openAgentSetupGuide() {
+    this.postMessage('agentOpenSetupGuide');
+  },
+
+  testAgentConnection() {
+    this.postMessage('agentTestConnection');
+  },
+
+  disconnectAgentSessions() {
+    this.postMessage('agentDisconnectSessions');
+  },
+
+  getAgentConnectionDetails() {
+    this.postMessage('getAgentConnectionDetails');
+  },
+
+  retryAgentAccess() {
+    this.postMessage('retryAgentAccess');
+  },
+
+  getPendingAgentProposals() {
+    this.postMessage('getPendingAgentProposals');
+  },
+
+  agentProposalResult(requestId: string, approved: boolean, reason?: 'user_declined' | 'expired') {
+    this.postMessage('agentProposalResult', { requestId, approved, reason });
+  },
+
+  agentCommandResult(requestId: string, result: unknown) {
+    this.postMessage('agentCommandResult', { requestId, result });
   },
 
   /**

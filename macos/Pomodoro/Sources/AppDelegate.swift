@@ -30,11 +30,17 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
         } else {
             print("AppDelegate: Running outside of a proper .app bundle. Notifications disabled to prevent crash.")
         }
+
+        AppMoveManager.shared.checkInstallLocationOnLaunch()
     }
     
-    // Explicitly allow banners even when the app is active
+    // Explicitly allow banners even when the app is active, honoring silent notifications.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        completionHandler([.banner, .sound, .list])
+        if notification.request.content.sound != nil {
+            completionHandler([.banner, .sound, .list])
+        } else {
+            completionHandler([.banner, .list])
+        }
     }
     
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {

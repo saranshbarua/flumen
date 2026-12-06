@@ -46,11 +46,20 @@ Commit messages should be formatted as follows:
 
 ## Release Process
 
-Releases are automated using `release-it`. When a maintainer runs `npm run release`, the following happens:
-1. Version is bumped in `package.json`.
-2. `CHANGELOG.md` is updated.
-3. A new Git tag is created and pushed.
-4. GitHub Actions builds the Universal Binary and attaches it to a new GitHub Release.
+Releases are cut directly from GitHub Actions via **Actions -> Cut Release** — no local Mac or terminal release steps are required. See [docs/RELEASING.md](docs/RELEASING.md) for the full staging and production release guide.
+
+Manual tag-based releases (`npm run release` on `main`) remain supported: pushing a `v*` tag triggers `.github/workflows/release.yml` directly.
+
+### Verify
+
+- Exactly one GitHub Release exists for the tag, with `Flumen_macOS_Universal.zip` and the appcast attached.
+- The target branch (`staging` or `main`) has a follow-up `chore: update …appcast… [skip ci]` commit.
+- Staging feed: `https://raw.githubusercontent.com/saranshbarua/flumen/staging/flumen-appcast-staging.xml`
+- Production feed: `https://raw.githubusercontent.com/saranshbarua/flumen/main/flumen-appcast.xml`
+
+> GitHub runs the workflow YAML from the tagged commit. Land pipeline fixes on
+> the branch **before** cutting the next tag; re-running an old tag will not
+> pick up newer workflow changes.
 
 ---
 

@@ -13,7 +13,7 @@ vi.mock('../services/nativeBridge', () => ({
     saveState: vi.fn(),
     showNotification: vi.fn(),
     updateMenuBar: vi.fn(),
-    playClickSound: vi.fn(),
+    playSound: vi.fn(),
     db_addTask: vi.fn(),
     db_updateTaskStatus: vi.fn(),
     db_deleteTask: vi.fn(),
@@ -48,6 +48,7 @@ vi.mock('../state/taskStore', () => ({
     getState: () => ({
       hydrate: hydrateMock,
     }),
+    subscribe: vi.fn(),
   },
 }));
 

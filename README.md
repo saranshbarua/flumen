@@ -6,7 +6,10 @@
 
 A beautiful, free focus timer for macOS. Lives in your menu bar, stores data locally, and stays out of your way. No bloat, no paywalls, no cloud.
 
-![Flumen for macOS](docs/assets/banner.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-hero-dark.png">
+  <img alt="Flumen: a focus timer with an analogue soul" src="docs/assets/readme-hero-light.png" width="800">
+</picture>
 
 ---
 
@@ -35,6 +38,9 @@ You only need to do this once, because Flumen is currently ad-hoc signed and not
 - **Floating Popup**: Popover-style interface that stays on top when you need it without stealing focus.
 - **Global Shortcuts**: Toggle visibility from anywhere with `⌥⇧P` (Option+Shift+P).
 - **Space-Aware**: The timer follows you across Mission Control spaces automatically.
+
+### Agent Access (MCP)
+Optional local agent integration: a bundled `flumen-mcp` stdio helper talks to the open Flumen app. Agent Access is **off by default**; turning it on runs a consent screen, and you can use **Ask before applying** to require approval for each write. Setup steps and client examples: [docs/MCP-SETUP.md](docs/MCP-SETUP.md).
 
 ### Integrated Analytics & Tasks
 - **Task Focused**: A slide-up "Task Shelf" to manage your session goals without distraction.
@@ -99,6 +105,7 @@ Explore the technical details:
 - [Architecture](docs/CODEBASE.md) - Deep dive into the hybrid bridge.
 - [Full Feature List](docs/FEATURES.md) - Detailed breakdown of capabilities.
 - [Testing Strategy](docs/TESTING.md) - Our approach to quality.
+- [Releasing Guide](docs/RELEASING.md) - One-click staging and production releases via GitHub Actions.
 
 ---
 

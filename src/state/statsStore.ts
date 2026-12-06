@@ -1,5 +1,14 @@
 import { create } from 'zustand';
-import { NativeBridge } from '../services/nativeBridge';
+import { ActivityProvenance, NativeBridge } from '../services/nativeBridge';
+
+export type ActivityOrigin = 'timer' | 'manual' | 'agent';
+export type DurationSource = 'observed' | 'user_supplied' | 'inferred';
+
+export interface LogActivityOptions extends ActivityProvenance {
+  origin?: ActivityOrigin;
+  durationSource?: DurationSource;
+  timestamp?: number;
+}
 
 export interface SessionLog {
   id: string;
@@ -12,6 +21,12 @@ export interface SessionLog {
   isCompletion?: boolean;
   estimatedPomos?: number;
   snapshotFocusDuration?: number;
+  origin?: ActivityOrigin;
+  durationSource?: DurationSource;
+  createdAt?: number;
+  startedAt?: number;
+  endedAt?: number;
+  proposalId?: string;
 }
 
 export interface ReportsData {
@@ -23,12 +38,35 @@ export interface ReportsData {
   streak: number;
 }
 
+export type LogActivityResult =
+  | { ok: true }
+  | { ok: false; code?: string; message: string };
+
+export const formatLogActivityError = (code?: string, fallback?: string): string => {
+  switch (code) {
+    case 'activity_overlap':
+      return 'Overlaps a session you already logged.';
+    case 'duplicate_activity':
+      return 'This session was already logged.';
+    case 'not_found':
+      return 'The selected task or project no longer exists.';
+    case 'validation_error':
+      if (fallback && fallback.toLowerCase().includes('future')) {
+        return 'Manual time cannot be in the future.';
+      }
+      return fallback || 'Check the time entry details and try again.';
+    default:
+      return fallback || 'Could not log time. Try again.';
+  }
+};
+
 interface StatsStore {
   reports: ReportsData | null;
   logs: SessionLog[]; // Local cache of recent logs for optimistic updates and testing
   
   // Actions
-  logActivity: (duration: number, taskId: string | null, taskTitle: string | null, tag: string | null, isCompletion?: boolean, projectId?: string | null, estimatedPomos?: number, snapshotFocusDuration?: number) => void;
+  logActivity: (duration: number, taskId: string | null, taskTitle: string | null, tag: string | null, isCompletion?: boolean, projectId?: string | null, estimatedPomos?: number, snapshotFocusDuration?: number, options?: LogActivityOptions) => void;
+  logManualActivity: (duration: number, taskId: string | null, taskTitle: string | null, tag: string | null, projectId?: string | null, estimatedPomos?: number, snapshotFocusDuration?: number, options?: LogActivityOptions) => Promise<LogActivityResult>;
   fetchReports: () => void;
   hydrateReports: (data: ReportsData) => void;
 }
@@ -37,10 +75,19 @@ export const useStatsStore = create<StatsStore>((set, get) => ({
   reports: null,
   logs: [],
 
-  logActivity: (duration, taskId, taskTitle, tag, isCompletion = false, projectId = null, estimatedPomos = 1, snapshotFocusDuration = 1500) => {
+  logActivity: (duration, taskId, taskTitle, tag, isCompletion = false, projectId = null, estimatedPomos = 1, snapshotFocusDuration = 1500, options = {}) => {
+    const createdAt = options.createdAt ?? Date.now();
+    const provenance: ActivityProvenance = {
+      origin: options.origin ?? 'timer',
+      durationSource: options.durationSource ?? 'observed',
+      createdAt,
+      startedAt: options.startedAt,
+      endedAt: options.endedAt,
+      proposalId: options.proposalId,
+    };
     const newLog: SessionLog = {
       id: crypto.randomUUID(),
-      timestamp: Date.now(),
+      timestamp: options.timestamp ?? options.startedAt ?? createdAt,
       durationSeconds: duration,
       taskId,
       taskTitle,
@@ -48,7 +95,8 @@ export const useStatsStore = create<StatsStore>((set, get) => ({
       projectId,
       isCompletion,
       estimatedPomos,
-      snapshotFocusDuration
+      snapshotFocusDuration,
+      ...provenance,
     };
 
     // Update local state for immediate feedback
@@ -57,7 +105,89 @@ export const useStatsStore = create<StatsStore>((set, get) => ({
     }));
 
     // Native call for permanent SQLite storage
-    NativeBridge.db_logActivity(duration, taskId, taskTitle, tag, isCompletion, projectId, estimatedPomos, snapshotFocusDuration);
+    NativeBridge.db_logActivity(duration, taskId, taskTitle, tag, isCompletion, projectId, estimatedPomos, snapshotFocusDuration, provenance);
+  },
+
+  logManualActivity: (duration, taskId, taskTitle, tag, projectId = null, estimatedPomos = 1, snapshotFocusDuration = 1500, options = {}) => {
+    const createdAt = options.createdAt ?? Date.now();
+    const requestId = crypto.randomUUID();
+    const provenance: ActivityProvenance = {
+      origin: options.origin ?? 'manual',
+      durationSource: options.durationSource ?? 'user_supplied',
+      createdAt,
+      startedAt: options.startedAt,
+      endedAt: options.endedAt,
+      proposalId: options.proposalId,
+    };
+    const newLog: SessionLog = {
+      id: requestId,
+      timestamp: options.timestamp ?? options.startedAt ?? createdAt,
+      durationSeconds: duration,
+      taskId,
+      taskTitle,
+      tag,
+      projectId,
+      isCompletion: false,
+      estimatedPomos,
+      snapshotFocusDuration,
+      ...provenance,
+    };
+
+    return new Promise<LogActivityResult>((resolve) => {
+      let settled = false;
+      const cleanup = () => {
+        window.removeEventListener('native:db_logActivityResult', handleResult);
+        window.clearTimeout(timeoutId);
+      };
+
+      const handleResult = (event: Event) => {
+        const detail = (event as CustomEvent).detail ?? {};
+        if (detail.requestId !== requestId || settled) return;
+        settled = true;
+        cleanup();
+        if (detail.success) {
+          set((state) => ({
+            logs: [...state.logs, newLog],
+          }));
+          get().fetchReports();
+          resolve({ ok: true });
+        } else {
+          resolve({
+            ok: false,
+            code: typeof detail.code === 'string' ? detail.code : undefined,
+            message: formatLogActivityError(
+              typeof detail.code === 'string' ? detail.code : undefined,
+              typeof detail.error === 'string' ? detail.error : undefined
+            ),
+          });
+        }
+      };
+
+      const timeoutId = window.setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve({
+          ok: false,
+          code: 'timeout',
+          message: 'Could not save time entry. Try again.',
+        });
+      }, 8000);
+
+      window.addEventListener('native:db_logActivityResult', handleResult);
+      NativeBridge.db_logActivity(
+        duration,
+        taskId,
+        taskTitle,
+        tag,
+        false,
+        projectId,
+        estimatedPomos,
+        snapshotFocusDuration,
+        provenance,
+        requestId
+      );
+    });
   },
 
   fetchReports: () => {

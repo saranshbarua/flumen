@@ -123,6 +123,10 @@ class WindowController: NSWindowController {
         }
     }
 
+    var isPopoverVisible: Bool {
+        panel.isVisible && panel.alphaValue > 0
+    }
+
     init() {
         // Use PomodoroPanel to allow it to become key (necessary for text input)
         let panel = PomodoroPanel(
@@ -296,8 +300,9 @@ class WindowController: NSWindowController {
             startMonitoring()
         }
         
-        // Send current pinned state to JS
+        // Send current pinned state and visibility to JS
         bridge?.sendToJS(action: "pinnedStateChanged", data: ["isPinned": isPinned])
+        bridge?.sendToJS(action: "windowShown", data: [:])
     }
 
     func hide() {
@@ -339,6 +344,18 @@ class WindowController: NSWindowController {
         bridge.sendToJS(action: "windowHidden", data: [:])
     }
     
+    /// Brings the window forward without hiding it when it is already open.
+    /// An already-visible window is raised without activating Flumen, so keyboard focus stays in the
+    /// app the person is typing in; clicking the pinned panel activates it as usual.
+    func reveal(relativeTo rect: NSRect) {
+        if panel.isVisible && panel.alphaValue > 0 {
+            panel.orderFrontRegardless()
+        } else {
+            panel.alphaValue = 1.0
+            show(relativeTo: rect)
+        }
+    }
+
     func toggle(relativeTo rect: NSRect) {
         if panel.isVisible && panel.alphaValue > 0 {
             // If pinned, toggling should still hide the window

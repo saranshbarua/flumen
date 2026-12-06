@@ -1,13 +1,25 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { usePomodoroStore } from '../state/pomodoroStore';
 import { useTaskStore } from '../state/taskStore';
 import { initPersistence } from '../services/persistence';
 import { NativeBridge } from '../services/nativeBridge';
+import { playSound, setPopoverVisible } from '../services/sound';
 import TimerView from './TimerView';
 import Controls from './Controls';
 import SettingsView from './SettingsView';
 import ReportsView from './ReportsView';
 import TaskShelf from './TaskShelf';
+import AgentProposalOverlay, { AgentProposal } from './AgentProposalOverlay';
+import {
+  ProposalSettlement,
+  QueuedProposal,
+  dismissProposal,
+  enqueueProposal,
+  markApplying,
+  settleProposal,
+  syncPendingProposals,
+} from './agentProposalQueue';
+import { handleNativeAgentCommand } from '../services/agentCommandAdapter';
 import Tooltip, { FloatingTooltip } from './Tooltip';
 import { theme } from './theme';
 
@@ -107,6 +119,7 @@ const App: React.FC = () => {
   const [showSettings, setShowSettings] = useState(false);
   const [showReports, setShowReports] = useState(false);
   const [showTasks, setShowTasks] = useState(false);
+  const [agentProposals, setAgentProposals] = useState<QueuedProposal[]>([]);
   const [isCelebrating, setIsCelebrating] = useState(false);
   const [isPinned, setIsPinned] = useState(false);
   const [dragHandleTooltip, setDragHandleTooltip] = useState<{ x: number; y: number } | null>(null);
@@ -176,7 +189,6 @@ const App: React.FC = () => {
           if (timerStatus === 'running') {
             pauseTimer();
           } else {
-            if (config.soundEnabled) NativeBridge.playClickSound();
             startTimer();
           }
           break;
@@ -195,15 +207,30 @@ const App: React.FC = () => {
     };
 
     const handleWindowHidden = () => {
+      setPopoverVisible(false);
       setShowSettings(false);
       setShowReports(false);
       setShowTasks(false);
       setDragHandleTooltip(null);
     };
 
+    const handleWindowShown = () => {
+      setPopoverVisible(true);
+    };
+
+    const handleWindowVisibilityChanged = (event: Event) => {
+      const visible = (event as CustomEvent)?.detail?.visible;
+      if (typeof visible === 'boolean') {
+        setPopoverVisible(visible);
+      }
+    };
+
     window.addEventListener('native:menuAction' as any, handleMenuAction);
     window.addEventListener('task-completed' as any, handleTaskCompletion);
     window.addEventListener('native:windowHidden' as any, handleWindowHidden);
+    window.addEventListener('native:windowShown' as any, handleWindowShown);
+    window.addEventListener('native:windowVisibilityChanged' as any, handleWindowVisibilityChanged);
+    window.addEventListener('native:agentCommand' as any, handleNativeAgentCommand);
     
     // Handle app activation to catch up on timer state
     const handleAppActivation = () => {
@@ -213,6 +240,7 @@ const App: React.FC = () => {
       } catch (error) {
         console.error('App: Error during activation tick:', error);
       }
+      NativeBridge.getPendingAgentProposals();
     };
     window.addEventListener('native:appDidBecomeActive' as any, handleAppActivation);
     
@@ -220,20 +248,76 @@ const App: React.FC = () => {
       window.removeEventListener('native:menuAction' as any, handleMenuAction);
       window.removeEventListener('task-completed' as any, handleTaskCompletion);
       window.removeEventListener('native:windowHidden' as any, handleWindowHidden);
+      window.removeEventListener('native:windowShown' as any, handleWindowShown);
+      window.removeEventListener('native:windowVisibilityChanged' as any, handleWindowVisibilityChanged);
+      window.removeEventListener('native:agentCommand' as any, handleNativeAgentCommand);
       window.removeEventListener('native:appDidBecomeActive' as any, handleAppActivation);
     };
-  }, [timerStatus, startTimer, pauseTimer, skipTimer, resetTimer, config.soundEnabled, tick]);
+  }, [timerStatus, startTimer, pauseTimer, skipTimer, resetTimer, tick]);
+
+  // Agent proposals: native owns the pending set; this queue mirrors it and keeps
+  // approved cards on screen until native reports whether the write landed.
+  useEffect(() => {
+    const handleProposal = (event: Event) => {
+      const detail = (event as CustomEvent).detail as AgentProposal | undefined;
+      if (detail?.requestId) setAgentProposals((queue) => enqueueProposal(queue, detail));
+    };
+    const handlePending = (event: Event) => {
+      const proposals = (event as CustomEvent).detail?.proposals;
+      if (Array.isArray(proposals)) setAgentProposals((queue) => syncPendingProposals(queue, proposals));
+    };
+    const handleSettled = (event: Event) => {
+      const detail = (event as CustomEvent).detail as ProposalSettlement | undefined;
+      if (detail?.requestId) {
+        setAgentProposals((queue) => {
+          const existing = queue.find((item) => item.requestId === detail.requestId);
+          const next = settleProposal(queue, detail);
+          const updated = next.find((item) => item.requestId === detail.requestId);
+          if (existing?.phase !== 'failed' && updated?.phase === 'failed') {
+            playSound('error', usePomodoroStore.getState().config);
+          }
+          return next;
+        });
+      }
+    };
+
+    window.addEventListener('native:agentProposal', handleProposal);
+    window.addEventListener('native:pendingAgentProposals', handlePending);
+    window.addEventListener('native:agentProposalSettled', handleSettled);
+    NativeBridge.getPendingAgentProposals();
+
+    return () => {
+      window.removeEventListener('native:agentProposal', handleProposal);
+      window.removeEventListener('native:pendingAgentProposals', handlePending);
+      window.removeEventListener('native:agentProposalSettled', handleSettled);
+    };
+  }, []);
+
+  const handleProposalApproving = useCallback((requestId: string) => {
+    setAgentProposals((queue) => markApplying(queue, requestId));
+  }, []);
+
+  const handleProposalDismiss = useCallback((requestId: string) => {
+    setAgentProposals((queue) => dismissProposal(queue, requestId));
+  }, []);
+
+  const visibleProposal = agentProposals[0];
 
   // Local keyboard shortcuts (Space for start/pause, Esc for hide, Cmd+Shift+P for pin)
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      // Don't trigger if user is typing in an input or textarea
-      const target = event.target as HTMLElement;
-      const isInput = target.tagName === 'INPUT' || 
-                      target.tagName === 'TEXTAREA' || 
-                      target.isContentEditable;
-      
-      if (isInput) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+
+      // Don't trigger if user is interacting with a form control or button
+      const target = event.target as HTMLElement | null;
+      const tagName = target?.tagName;
+      const isInteractive = tagName === 'INPUT' ||
+                            tagName === 'TEXTAREA' ||
+                            tagName === 'SELECT' ||
+                            tagName === 'BUTTON' ||
+                            Boolean(target?.isContentEditable);
+
+      if (isInteractive) return;
 
       // Cmd+Shift+P to toggle pin
       if (event.code === 'KeyP' && event.metaKey && event.shiftKey) {
@@ -247,7 +331,6 @@ const App: React.FC = () => {
         if (timerStatus === 'running') {
           pauseTimer();
         } else {
-          if (config.soundEnabled) NativeBridge.playClickSound();
           startTimer();
         }
       } else if (event.code === 'Escape') {
@@ -262,7 +345,7 @@ const App: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [timerStatus, startTimer, pauseTimer, config.soundEnabled, isPinned]);
+  }, [timerStatus, startTimer, pauseTimer, isPinned]);
 
   const getThemeColor = () => {
     if (isCelebrating) return '#FFD700'; // Gold celebration glow
@@ -363,6 +446,7 @@ const App: React.FC = () => {
           style={iconButtonStyle}
           onMouseEnter={(e) => (e.currentTarget.style.opacity = '1')}
           onMouseLeave={(e) => (e.currentTarget.style.opacity = '0.3')}
+          aria-label="Reports"
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
@@ -500,7 +584,7 @@ const App: React.FC = () => {
                 </svg>
               )}
               {activeTask?.title ? (
-                <Tooltip label={activeTask.title} maxWidth={280}>
+                <Tooltip label={activeTask.title} maxWidth={280} multiline>
                   <span 
                     style={{ 
                   fontSize: '14px', 
@@ -650,6 +734,17 @@ const App: React.FC = () => {
       <TaskShelf isOpen={showTasks} onClose={handleCloseTasks} />
       {showSettings && <SettingsView onClose={() => setShowSettings(false)} />}
       {showReports && <ReportsView onClose={() => setShowReports(false)} />}
+      {visibleProposal && (
+        <AgentProposalOverlay
+          key={visibleProposal.requestId}
+          proposal={visibleProposal}
+          phase={visibleProposal.phase}
+          error={visibleProposal.error}
+          queuedCount={agentProposals.length - 1}
+          onApproving={handleProposalApproving}
+          onDismiss={handleProposalDismiss}
+        />
+      )}
       {dragHandleTooltip && (
         <FloatingTooltip
           label="Drag to move window"

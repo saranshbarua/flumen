@@ -1,0 +1,153 @@
+name: Cut Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'Release channel'
+        required: true
+        type: choice
+        default: staging
+        options:
+          - staging
+          - production
+      ref:
+        description: 'Branch to cut staging release from (e.g. fix/agent-access-review or main). Must be main or empty for production.'
+        required: false
+        type: string
+        default: main
+      increment:
+        description: 'Semver increment (defaults to minor)'
+        required: true
+        type: choice
+        default: minor
+        options:
+          - minor
+          - patch
+          - major
+
+concurrency:
+  group: cut-release-${{ inputs.channel }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  prepare-production:
+    if: inputs.channel == 'production'
+    runs-on: macos-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+
+    steps:
+      - name: Enforce main branch for production releases
+        env:
+          GITHUB_REF: ${{ github.ref }}
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "❌ Error: production releases must be dispatched from 'main' (got '$GITHUB_REF')."
+            exit 1
+          fi
+          if [ -n "$INPUT_REF" ] && [ "$INPUT_REF" != "main" ]; then
+            echo "❌ Error: production releases always cut from 'main'; leave 'ref' blank or set to 'main' (got '$INPUT_REF')."
+            exit 1
+          fi
+
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run release-it
+        id: release
+        env:
+          INCREMENT: ${{ inputs.increment }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          npm run release -- --ci --increment="$INCREMENT"
+
+          TAG="$(git describe --tags --exact-match HEAD)"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "❌ Error: unexpected production tag '$TAG'."
+            exit 1
+          fi
+          echo "Created and pushed production tag: $TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  prepare-staging:
+    if: inputs.channel == 'staging'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+
+    steps:
+      - name: Checkout target branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || 'main' }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Compute next staging version and push tag
+        id: tag
+        env:
+          INCREMENT: ${{ inputs.increment }}
+          WORKFLOW_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --tags origin
+
+          SCRIPT_PATH="scripts/next-staging-version.mjs"
+          if [ ! -f "$SCRIPT_PATH" ]; then
+            git fetch origin "$WORKFLOW_SHA"
+            SCRIPT_PATH="$RUNNER_TEMP/next-staging-version.mjs"
+            git show "$WORKFLOW_SHA:scripts/next-staging-version.mjs" > "$SCRIPT_PATH"
+          fi
+
+          TAG="$(node "$SCRIPT_PATH" --increment "$INCREMENT" --format tag)"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-staging\.[0-9]+$ ]]; then
+            echo "❌ Error: unexpected staging tag '$TAG'."
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git tag -a "$TAG" -m "chore: staging release $TAG"
+          git push origin "refs/tags/$TAG"
+
+          echo "Created and pushed staging tag: $TAG (no commit added to branch)"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs:
+      - prepare-production
+      - prepare-staging
+    if: ${{ !failure() && !cancelled() && (needs.prepare-production.result == 'success' || needs.prepare-staging.result == 'success') }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.prepare-production.outputs.tag || needs.prepare-staging.outputs.tag }}
+      channel: ${{ inputs.channel }}
+    secrets: inherit
