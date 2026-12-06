@@ -3,6 +3,14 @@
     <channel>
         <title>Flumen</title>
         <item>
+            <title>2.5.0-staging.4</title>
+            <pubDate>Sun, 06 Dec 2026 09:33:50 +0000</pubDate>
+            <sparkle:version>20261206.093339</sparkle:version>
+            <sparkle:shortVersionString>2.5.0-staging.4</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>10.13</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/saranshbarua/flumen/releases/download/v2.5.0-staging.4/Flumen_macOS_Universal.zip" length="9696989" type="application/octet-stream" sparkle:edSignature="idPrpOBVO1hICx0Rm32QVdooVtl6z7ycrOqKFK7Wjk5FyzwMBUCYQJ+5Fn08YiBUL5JdX9Wq55zDP8RlkxqQDQ=="/>
+        </item>
+        <item>
             <title>2.5.0-staging.3</title>
             <pubDate>Sun, 06 Dec 2026 09:07:47 +0000</pubDate>
             <sparkle:version>20261206.090736</sparkle:version>
@@ -17,14 +25,6 @@
             <sparkle:shortVersionString>2.5.0-staging.2</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>10.13</sparkle:minimumSystemVersion>
             <enclosure url="https://github.com/saranshbarua/flumen/releases/download/v2.5.0-staging.2/Flumen_macOS_Universal.zip" length="9675491" type="application/octet-stream" sparkle:edSignature="nMhCrMhf686jNuPmlstAQTLnsA+bScOTrdENBDrqcb/HP7QcJRrnoTWU8RdiCB+NZBeqiKGYWiSGZNKbsp9ZAQ=="/>
-        </item>
-        <item>
-            <title>2.0.0-staging.10</title>
-            <pubDate>Tue, 21 Jul 2026 06:40:12 +0000</pubDate>
-            <sparkle:version>20260721.064007</sparkle:version>
-            <sparkle:shortVersionString>2.0.0-staging.10</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>10.13</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/saranshbarua/flumen/releases/download/v2.0.0-staging.10/Flumen_macOS_Universal.zip" length="12843461" type="application/octet-stream" sparkle:edSignature="PzJQZupQ4VKVSnjA0833BKNRi5WcaRoxdFEGcVSkaNzJdSyXC2eamzA2FX9sKB/JtoU3EQIu0i0wwud5T5EhAA=="/>
         </item>
     </channel>
 </rss>
