@@ -3,6 +3,14 @@
     <channel>
         <title>Flumen</title>
         <item>
+            <title>2.5.0-staging.6</title>
+            <pubDate>Sun, 06 Dec 2026 13:16:33 +0000</pubDate>
+            <sparkle:version>20261206.131620</sparkle:version>
+            <sparkle:shortVersionString>2.5.0-staging.6</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>10.13</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/saranshbarua/flumen/releases/download/v2.5.0-staging.6/Flumen_macOS_Universal.zip" length="9775133" type="application/octet-stream" sparkle:edSignature="03NWdQMPMs/OLMuSbU5Ryq7UuUlJ2bUBKGBU3lh5EXLnnFfRFwnjLycaDT1VqmbkYoiwFPYj9Ty1QAzXxwCBAA=="/>
+        </item>
+        <item>
             <title>2.5.0-staging.5</title>
             <pubDate>Sun, 06 Dec 2026 10:04:43 +0000</pubDate>
             <sparkle:version>20261206.100431</sparkle:version>
@@ -17,14 +25,6 @@
             <sparkle:shortVersionString>2.5.0-staging.4</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>10.13</sparkle:minimumSystemVersion>
             <enclosure url="https://github.com/saranshbarua/flumen/releases/download/v2.5.0-staging.4/Flumen_macOS_Universal.zip" length="9696989" type="application/octet-stream" sparkle:edSignature="idPrpOBVO1hICx0Rm32QVdooVtl6z7ycrOqKFK7Wjk5FyzwMBUCYQJ+5Fn08YiBUL5JdX9Wq55zDP8RlkxqQDQ=="/>
-        </item>
-        <item>
-            <title>2.5.0-staging.3</title>
-            <pubDate>Sun, 06 Dec 2026 09:07:47 +0000</pubDate>
-            <sparkle:version>20261206.090736</sparkle:version>
-            <sparkle:shortVersionString>2.5.0-staging.3</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>10.13</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/saranshbarua/flumen/releases/download/v2.5.0-staging.3/Flumen_macOS_Universal.zip" length="9676526" type="application/octet-stream" sparkle:edSignature="Baq3E1yxxI0vPzFiVJ3dcZDXrK57IIxPzmjFTHXE9sUMLKM/tU9+HdO+1uHavGufue3dkZwae/Jnaq+lOo12CA=="/>
         </item>
     </channel>
 </rss>
