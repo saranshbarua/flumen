@@ -45,42 +45,26 @@
       "mainEntity": [
         {
           "@type": "Question",
+          "name": "Why does macOS say it can't verify the app?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Flumen is built and shared independently without a paid Apple notarization certificate. After moving Flumen.app to Applications and opening it once, go to System Settings → Privacy & Security and click Open Anyway. You only do this once."
+          }
+        },
+        {
+          "@type": "Question",
           "name": "Is it free forever?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. Flumen is free for personal use."
+            "text": "Yes. Flumen is free for personal use, with no account or paywall."
           }
         },
         {
           "@type": "Question",
-          "name": "How do I open Flumen quickly?",
+          "name": "Can I inspect or build the code myself?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Click the menu bar icon, or enable the global shortcut in Settings to open Flumen from anywhere with ⌥⇧P."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Where is my data stored?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Entirely on your Mac. Focus logs, tasks, and project data live in a local SQLite database."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Can I export my data?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Absolutely. You can export your entire focus history to a CSV file at any time for your own analysis or backup."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Is the source available?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. The source code is available on GitHub under a Non-Commercial Share-Alike license. You can inspect it, contribute, or build it yourself."
+            "text": "Yes. The full source is on GitHub under a Non-Commercial Share-Alike license."
           }
         }
       ]
@@ -125,25 +109,34 @@
     </svg>
     <a class="skip-link" href="#main">Skip to content</a>
     <dialog id="prelude" class="stage" aria-labelledby="hold-label">
+        <div class="prelude-brand" aria-hidden="true">
+            <img src="./assets/flumen-mark-dark-red.svg" width="24" height="24" alt="">
+            <span>Flumen</span>
+            <small>Focus timer for macOS</small>
+        </div>
         <button data-sound aria-label="Site sound" aria-pressed="true"><svg aria-hidden="true"><use href="#wave"/></svg>Sound <span>on</span></button>
-        <button class="skip">Skip</button>
+        <button class="skip">Skip intro</button>
+        <p class="stack-label" aria-hidden="true">Simulated noise</p>
         <div class="stack" aria-hidden="true"></div>
         <button id="hold" autofocus>
             <span class="hold-mark">
                 <img src="./assets/flumen-mark-dark-red.svg" alt="" width="74" height="74" draggable="false">
                 <svg viewBox="0 0 100 100" aria-hidden="true">
-                    <circle cx="50" cy="50" r="48" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" transform="rotate(-90 50 50)"/>
+                    <circle class="track" cx="50" cy="50" r="48"/>
+                    <circle class="progress" cx="50" cy="50" r="48" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" transform="rotate(-90 50 50)"/>
                 </svg>
             </span>
-            <span id="hold-label">Press and hold to focus</span>
+            <span id="hold-label">Hold to clear the noise</span>
+            <span class="hold-hint" aria-hidden="true">Press &amp; hold · or hold Space</span>
         </button>
     </dialog>
 
     <header class="dark">
         <a class="brand" href="#top"><img src="./assets/flumen-mark-dark-red.svg" width="37" height="37" alt="">Flumen</a>
         <nav aria-label="Main">
-            <a href="#features">Features</a>
-            <a href="#setup">Guide</a>
+            <a href="#philosophy">Film</a>
+            <a href="#features">Session</a>
+            <a href="#agents">Agents</a>
             <a href="#faq">FAQ</a>
         </nav>
         <div class="tools">
@@ -156,13 +149,13 @@
             <canvas id="halftone" aria-hidden="true"></canvas>
             <h1 id="headline"><span>Make time</span> <span>to make.</span></h1>
             <div class="hero-copy">
-                <p>Flumen is a local-first focus timer for macOS. Give one task an unbroken stretch of time.</p>
+                <p>A menu bar focus timer for macOS. Local-first, free for personal use.</p>
                 <div class="actions">
                     <div class="cta">
                         <a class="primary" id="main-download-btn" href="https://github.com/saranshbarua/flumen/releases/latest/download/Flumen_macOS_Universal.zip" data-download="hero">
                             <svg aria-hidden="true"><use href="#apple"/></svg> Download for macOS
                         </a>
-                        <p class="fine">Free for personal use <a href="#setup">Quick Start Guide</a></p>
+                        <p class="fine">Free for personal use <a href="#faq">Install notes</a></p>
                     </div>
                     <a class="link external" href="https://github.com/saranshbarua/flumen" data-event="view_source_hero_clicked">View Source <svg aria-hidden="true"><use href="#arrow"/></svg></a>
                 </div>
@@ -170,69 +163,185 @@
         </section>
 
         <section id="philosophy">
-            <h2>One task.<br>One stretch of time.</h2>
+            <h2>Everything worth making<br>took someone sitting still.</h2>
             <div class="philosophy-copy">
-                <p>Set a focus block and stay with the work. Flumen keeps the time on your Mac, from the menu bar.</p>
+                <p>Paintings, tools, bridges, code. Nothing lasting was built between notifications.</p>
             </div>
         </section>
 
         <section class="reel">
-            <a id="film" class="link" href="./assets/flumen-circles-v2.mp4" data-open="cinema" aria-label="Watch Held Still">
-                <svg aria-hidden="true"><use href="#play"/></svg>
-            </a>
+            <div class="bezel bezel-film">
+                <a id="film" class="link" href="./assets/flumen-circles-v2.mp4" data-open="cinema" aria-label="Watch Held Still (0:22)">
+                    <img class="film-poster" src="./assets/film-poster.jpg" alt="" width="1600" height="900" loading="lazy">
+                    <span class="film-play" aria-hidden="true"><svg><use href="#play"/></svg></span>
+                    <span class="film-meta" aria-hidden="true">
+                        <span>Held Still</span>
+                        <span>0:22</span>
+                    </span>
+                </a>
+            </div>
         </section>
 
         <section id="features" class="split">
-            <h2>Inside Flumen</h2>
+            <div class="features-lead">
+                <h2>One hour with Flumen</h2>
+                <div class="bezel bezel-stage">
+                    <div class="feature-stage" aria-hidden="true">
+                    <div class="stage-chrome">
+                        <span class="stage-menubar">
+                            <span class="mb-dot"></span>
+                            <span class="mb-time">18:42</span>
+                        </span>
+                        <span class="stage-caption" data-stage-caption>Focus block · ⌥⇧P</span>
+                    </div>
+                    <div class="stage-viewport">
+                        <div class="stage-slide is-active" data-slide="focus">
+                            <img src="./assets/main-timer.png" alt="Flumen focus timer popover" loading="lazy">
+                        </div>
+                        <div class="stage-slide" data-slide="shelf">
+                            <img src="./assets/task-shelf.png" alt="Flumen Task Shelf popover" loading="lazy">
+                        </div>
+                        <div class="stage-slide" data-slide="breaks">
+                            <img src="./assets/long-break.png" alt="Flumen guided break popover" loading="lazy">
+                        </div>
+                        <div class="stage-slide" data-slide="reports">
+                            <img src="./assets/analytics-report-1.png" alt="Flumen Reports popover" loading="lazy">
+                        </div>
+                        <div class="stage-slide" data-slide="local">
+                            <img src="./assets/settings.png" alt="Flumen Settings popover" loading="lazy">
+                        </div>
+                    </div>
+                </div>
+                </div>
+            </div>
             <div class="instruments">
-                <details name="instrument" open>
-                    <summary>Focus blocks</summary>
-                    <p>Enable the shortcut in Settings, then press <kbd aria-label="Option Shift P">⌥⇧P</kbd> to open Flumen from any app. Choose a task, set a duration, and start your block.</p>
+                <details name="instrument" data-feature="focus" data-caption="Focus block · ⌥⇧P" open>
+                    <summary>Pick one task, start the clock</summary>
+                    <p>Press <kbd aria-label="Option Shift P">⌥⇧P</kbd> from any app, name what you are working on, and start a block. Flumen stays in the menu bar so your screen stays yours.</p>
                 </details>
-                <details name="instrument">
-                    <summary>Breaks on Auto-Pilot</summary>
-                    <p>Have Flumen start a guided breathing break when a block ends. Choose whether the next block starts automatically, too.</p>
+                <details name="instrument" data-feature="shelf" data-caption="Task Shelf">
+                    <summary>Park stray ideas on the shelf</summary>
+                    <p>Another thought will show up ten minutes in. Drop it on the Task Shelf with a project tag and get back to the work in front of you.</p>
                 </details>
-                <details name="instrument">
-                    <summary>Task Shelf &amp; projects</summary>
-                    <p>When another idea comes up, put it on the Task Shelf for later. Tag tasks by project to see where your time goes.</p>
+                <details name="instrument" data-feature="breaks" data-caption="Guided break">
+                    <summary>Rest when the bell rings</summary>
+                    <p>When a block ends, Flumen moves into a short or long break automatically. Step away from the screen without negotiating with yourself.</p>
                 </details>
-                <details name="instrument">
-                    <summary>Reports &amp; streaks</summary>
-                    <p>See how much time each project got this week, and which days you found time to focus.</p>
+                <details name="instrument" data-feature="reports" data-caption="Reports &amp; streaks">
+                    <summary>See where the week went</summary>
+                    <p>Review how many hours each project actually got and which days you kept your streak. No scoreboards or gamified badges.</p>
                 </details>
-                <details name="instrument">
-                    <summary>Local storage &amp; CSV export</summary>
-                    <p>Flumen saves your tasks and focus history in a SQLite database on your Mac. Export your history as a CSV file anytime.</p>
-                </details>
-                <details name="instrument">
-                    <summary>Agent Access via MCP</summary>
-                    <p>Connect AI tools through the Model Context Protocol to plan around your focus blocks. Agent Access is off by default. You can review proposed changes before they take effect.</p>
+                <details name="instrument" data-feature="local" data-caption="Local SQLite · CSV export">
+                    <summary>Keep everything on your Mac</summary>
+                    <p>Tasks and focus logs live in a local SQLite database you can export to CSV anytime. No account, no cloud sync.</p>
                 </details>
             </div>
         </section>
 
-        <section id="setup">
-            <h2>Quick Start Guide</h2>
-            <ol class="steps" role="list">
-                <li>
-                    <h3><a class="link" href="https://github.com/saranshbarua/flumen/releases/latest/download/Flumen_macOS_Universal.zip" data-download="guide">Download <svg aria-hidden="true"><use href="#arrow"/></svg></a></h3>
-                    <p>Unzip the download and drag <strong>Flumen.app</strong> to your <strong>Applications</strong> folder.</p>
-                </li>
-                <li>
-                    <h3>Open Flumen</h3>
-                    <p>When macOS says it can’t verify the app, click <strong>Done</strong>.</p>
-                </li>
-                <li>
-                    <h3>Approve in Settings</h3>
-                    <p>Within an hour, go to <strong>System Settings → Privacy &amp; Security</strong>. Under Security, click <strong>Open Anyway</strong>, then <strong>Open</strong>. Enter your password once.</p>
-                    <p>On macOS 13 or 14, you can instead right-click the app and choose <strong>Open</strong>.</p>
-                </li>
-            </ol>
+        <section id="agents" class="agents" aria-labelledby="agents-heading">
+            <div class="agents-head">
+                <p class="eyebrow"><img src="./assets/mcp-icon-dark-256.png" width="20" height="20" alt="" aria-hidden="true">Agent Access · Local MCP</p>
+                <h2 id="agents-heading">Let your agents<br>handle the clock.</h2>
+                <p class="agents-lead">Connect Cursor, Claude Code, or Codex locally over MCP. Off by default, and every change asks for your approval first.</p>
+            </div>
+            <div class="agents-grid">
+                <div class="agent-cases" role="tablist" aria-label="Agent Access moments">
+                    <button type="button" class="agent-case is-active" role="tab" aria-selected="true" data-agent-case="flow">
+                        <span class="case-num">01</span>
+                        <span class="case-body">
+                            <strong>Start without leaving your editor</strong>
+                            <span>Ask your agent to start a 45-minute block on your current task, or drop a stray bug onto your Task Shelf while you stay in flow.</span>
+                        </span>
+                    </button>
+                    <button type="button" class="agent-case" role="tab" aria-selected="false" data-agent-case="history">
+                        <span class="case-num">02</span>
+                        <span class="case-body">
+                            <strong>Plan from real history, not guesses</strong>
+                            <span>Ask how many hours a project actually got this week, or how long similar tasks usually take. Your agent reads your local logs directly.</span>
+                        </span>
+                    </button>
+                    <button type="button" class="agent-case" role="tab" aria-selected="false" data-agent-case="proposals">
+                        <span class="case-num">03</span>
+                        <span class="case-body">
+                            <strong>Proposals, never silent control</strong>
+                            <span>When an agent wants to add a task, log time, or touch the timer, Flumen asks you to confirm it before anything changes.</span>
+                        </span>
+                    </button>
+                </div>
+                <div class="bezel bezel-agent">
+                <div class="agent-stage" data-agent-stage>
+                    <div class="agent-stage-bar">
+                        <span class="agent-status"><span class="status-dot"></span><span data-agent-client>Cursor · Connected locally</span></span>
+                        <span class="agent-policy">Ask before applying</span>
+                    </div>
+                    <div class="agent-panels">
+                        <div class="agent-panel is-active" data-agent-panel="flow" role="tabpanel">
+                            <div class="prompt-card">
+                                <span class="prompt-label">In Cursor</span>
+                                <p>“Start a 45-minute block on Write launch post, and put the audio bug on my shelf.”</p>
+                            </div>
+                            <div class="proposal-card" data-proposal>
+                                <div class="proposal-head">
+                                    <span>Flumen · Proposal</span>
+                                    <span class="proposal-tag">2 actions</span>
+                                </div>
+                                <ul class="proposal-list">
+                                    <li><code>begin_focus</code> <span>45m · Write launch post</span></li>
+                                    <li><code>create_task</code> <span>Fix intro audio bug → Shelf</span></li>
+                                </ul>
+                                <div class="proposal-actions">
+                                    <button type="button" class="prop-approve" data-proposal-action="approve">Approve</button>
+                                    <button type="button" class="prop-decline" data-proposal-action="decline">Decline</button>
+                                    <span class="proposal-feedback" data-proposal-feedback aria-live="polite"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="agent-panel" data-agent-panel="history" role="tabpanel">
+                            <div class="prompt-card">
+                                <span class="prompt-label">In Claude Code</span>
+                                <p>“How much time did Design actually get this week, and how many blocks do launch tasks usually take me?”</p>
+                            </div>
+                            <div class="proposal-card readonly">
+                                <div class="proposal-head">
+                                    <span>Flumen · Read Focus Data</span>
+                                    <span class="proposal-tag">Read-only</span>
+                                </div>
+                                <ul class="proposal-list">
+                                    <li><code>get_focus_summary</code> <span>Design: 6h 20m · Marketing: 4h 15m</span></li>
+                                    <li><code>get_estimation_context</code> <span>Launch tasks average 3.2 blocks</span></li>
+                                </ul>
+                                <div class="proposal-note">Reads local SQLite via bundled <code>flumen-mcp</code>. No timer changes requested.</div>
+                            </div>
+                        </div>
+                        <div class="agent-panel" data-agent-panel="proposals" role="tabpanel">
+                            <div class="prompt-card">
+                                <span class="prompt-label">In Codex</span>
+                                <p>“Log 30 minutes on the architecture review and mark it complete.”</p>
+                            </div>
+                            <div class="proposal-card" data-proposal>
+                                <div class="proposal-head">
+                                    <span>Flumen · Proposal</span>
+                                    <span class="proposal-tag">Waiting</span>
+                                </div>
+                                <ul class="proposal-list">
+                                    <li><code>log_time</code> <span>30m · Architecture review</span></li>
+                                    <li><code>complete_task</code> <span>Mark task done</span></li>
+                                </ul>
+                                <div class="proposal-actions">
+                                    <button type="button" class="prop-approve" data-proposal-action="approve">Approve</button>
+                                    <button type="button" class="prop-decline" data-proposal-action="decline">Decline</button>
+                                    <span class="proposal-feedback" data-proposal-feedback aria-live="polite"></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                </div>
+            </div>
         </section>
 
         <section class="still" aria-labelledby="still-question">
-            <h2 id="still-question">Do you feel your focus is on point?</h2>
+            <h2 id="still-question">Give one minute to nothing else.</h2>
             <span class="breath" aria-hidden="true"></span>
             <button class="link" data-open="stillness">Try a minute of stillness <svg aria-hidden="true"><use href="#arrow"/></svg></button>
         </section>
@@ -241,24 +350,16 @@
             <h2>FAQ</h2>
             <div>
                 <details>
+                    <summary>Why does macOS say it can’t verify the app?</summary>
+                    <p>Flumen is built and shared independently without a paid Apple notarization certificate. After moving <strong>Flumen.app</strong> to Applications and opening it once, go to <strong>System Settings → Privacy &amp; Security</strong> and click <strong>Open Anyway</strong>. You only do this once.</p>
+                </details>
+                <details>
                     <summary>Is it free forever?</summary>
-                    <p>Yes. Flumen is free for personal use.</p>
+                    <p>Yes. Flumen is free for personal use, with no account or paywall.</p>
                 </details>
                 <details>
-                    <summary>How do I open Flumen quickly?</summary>
-                    <p>Click the menu bar icon, or enable the global shortcut in Settings to open Flumen from anywhere with ⌥⇧P.</p>
-                </details>
-                <details>
-                    <summary>Where is my data stored?</summary>
-                    <p>Entirely on your Mac. Focus logs, tasks, and project data live in a local SQLite database.</p>
-                </details>
-                <details>
-                    <summary>Can I export my data?</summary>
-                    <p>Absolutely. You can export your entire focus history to a CSV file at any time for your own analysis or backup.</p>
-                </details>
-                <details>
-                    <summary>Is the source available?</summary>
-                    <p>Yes. The source code is available on GitHub under a Non-Commercial Share-Alike license. You can inspect it, contribute, or build it yourself.</p>
+                    <summary>Can I inspect or build the code myself?</summary>
+                    <p>Yes. The full source is on GitHub under a Non-Commercial Share-Alike license.</p>
                 </details>
             </div>
         </section>
@@ -273,14 +374,14 @@
                 </div>
             </div>
             <blockquote>
-                <p>"I built Flumen because every Pomodoro app I tried was either bloated with features, ugly on macOS, or locked the basics behind a paywall. I wanted a timer that lives in the menu bar — not in a browser tab or a separate window. I believe tools like this should be free for personal use, especially in an era where anyone can build simple apps. So I made one I'd actually want to use, and gave it away."</p>
+                <p>I built Flumen because every Pomodoro app I tried was either bloated with features, ugly on macOS, or locked the basics behind a paywall. I wanted a timer that lives in the menu bar — not in a browser tab or a separate window. I believe tools like this should be free for personal use, especially in an era where anyone can build simple apps. So I made one I'd actually want to use, and gave it away.</p>
             </blockquote>
             <div class="support">
                 <a class="primary" href="https://github.com/sponsors/saranshbarua" data-event="sponsor">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg> Sponsor
                 </a>
-                <a class="hunt" href="https://www.producthunt.com/products/flumen-2?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-flumen-2" target="_blank" rel="noopener noreferrer">
-                    <img loading="lazy" alt="Flumen - A focus timer for macOS with an analogue soul | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1080631&amp;theme=dark&amp;t=1771343909143">
+                <a class="link external hunt" href="https://www.producthunt.com/products/flumen-2?utm_source=flumen-site" target="_blank" rel="noopener noreferrer">
+                    Product Hunt <svg aria-hidden="true"><use href="#arrow"/></svg>
                 </a>
             </div>
         </section>
@@ -333,9 +434,9 @@
         <canvas id="still-grain" aria-hidden="true"></canvas>
         <div class="composition" aria-hidden="true"><span>S</span><span>t</span><span>i</span><span>l</span><span>l</span><span>.</span></div>
         <div class="still-foot">
-            <p class="still-cue">Stay here for one unbroken minute.</p>
+            <p class="still-cue">Stay here for sixty unbroken seconds.</p>
         </div>
-        <p class="still-result" hidden>You're off to a great start. You focused for a minute. Now let's continue the streak.</p>
+        <p class="still-result" hidden>Sixty unbroken seconds. Imagine twenty-five minutes like that.</p>
         <a class="primary still-download" hidden href="https://github.com/saranshbarua/flumen/releases/latest/download/Flumen_macOS_Universal.zip" data-download="stillness">
             <svg aria-hidden="true"><use href="#apple"/></svg> Download for macOS
         </a>

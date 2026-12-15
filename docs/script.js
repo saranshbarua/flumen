@@ -94,9 +94,25 @@
                 reveal.unobserve(target);
             }
         }, { rootMargin: '0px 0px -4%' });
-        document.querySelectorAll('#philosophy > h2, #philosophy .philosophy-copy > *, .reel > *, .still > *, .split > h2, details, #setup h2, #setup li, .byline, blockquote, .support, .closing > *').forEach(node => {
+        const maskedHeadings = new Set(document.querySelectorAll('#philosophy > h2, .features-lead > h2, #agents-heading, .closing > h2'));
+        document.querySelectorAll('#philosophy > h2, #philosophy .philosophy-copy > *, .reel > *, .still > *, .split > h2, .features-lead > h2, .bezel-stage, .agents-head > *, .agent-case, .bezel-agent, details, .byline, blockquote, .support, .closing > *').forEach(node => {
             if (node.getBoundingClientRect().top < innerHeight) return;
-            node.classList.add('reveal', 'waiting');
+            if (maskedHeadings.has(node)) {
+                const lines = node.innerHTML.split(/<br\s*\/?>/i).map(s => s.trim()).filter(Boolean);
+                node.replaceChildren(...lines.map((html, index) => {
+                    const line = document.createElement('span');
+                    line.className = 'reveal-line';
+                    line.style.setProperty('--line', index);
+                    const inner = document.createElement('span');
+                    inner.className = 'reveal-line-inner';
+                    inner.innerHTML = html;
+                    line.append(inner);
+                    return line;
+                }));
+                node.classList.add('reveal-masked', 'waiting');
+            } else {
+                node.classList.add('reveal', 'waiting');
+            }
             reveal.observe(node);
         });
     }
@@ -237,8 +253,8 @@
         ['news', 'News', '7 things you need to read right now'],
         ['mail', 'Mail', '26 new messages']
     ];
-    const ring = hold.querySelector('circle');
-    const holdDuration = 1200;
+    const ring = hold.querySelector('circle.progress');
+    const holdDuration = 1000;
     const maxRows = 7;
     const layers = 2;
     const lip = 6;
@@ -255,6 +271,7 @@
             const depth = Math.max(0, age - visible + 1);
             row.hidden = !visible || depth > layers;
             row.classList.toggle('tucked', depth > 0);
+            row.classList.toggle('in', visible > 0 && depth <= layers);
             const y = Math.min(age, visible - 1) * height + depth * lip;
             row.style.transform = `translateY(${y}px) scaleX(${1 - depth * .05})`;
             row.querySelector('small').textContent = age ? `${Math.ceil(age / 2)}m ago` : 'now';
@@ -268,14 +285,17 @@
             <div><b>${title}<small></small></b>${message}</div>`;
         stack.append(row);
         if (stack.children.length > maxRows + layers) stack.firstElementChild.remove();
+        return row;
     }
     function next() {
         if (input == null && !leaving && !document.hidden && !reduced.matches) {
-            push();
+            const row = push();
+            // Commit the initial offset/opacity before transitioning smoothly into place.
+            row.getBoundingClientRect();
             arrange(true);
             cue('message');
         }
-        feed = setTimeout(next, Math.max(1350, 2450 - cursor * 106));
+        feed = setTimeout(next, Math.max(1950, 3100 - cursor * 90));
     }
     function prelude() {
         cursor = 0;
@@ -285,7 +305,7 @@
         for (let i = 0; i < (reduced.matches ? maxRows : 4); i++) push();
         arrange();
         addEventListener('resize', arrange);
-        feed = setTimeout(next, 950);
+        feed = setTimeout(next, 1300);
     }
     async function finish(skipped) {
         if (leaving) return;
@@ -301,6 +321,7 @@
             intro.classList.remove('holding', 'fading', 'assembled');
             ring.style.strokeDashoffset = 1;
             stack.replaceChildren();
+            if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         }
         if (skipped) {
             quiet();
@@ -397,6 +418,108 @@
     });
     if (document.documentElement.classList.contains('introducing') && intro.showModal) prelude();
     document.documentElement.classList.remove('introducing');
+
+    // Sync Inside Flumen preview stage on hover, focus, and open.
+    const instruments = $('.instruments');
+    const stageCaption = $('[data-stage-caption]');
+    const stageSlides = [...document.querySelectorAll('.stage-slide')];
+    if (instruments && stageSlides.length) {
+        const rows = [...instruments.querySelectorAll('details[data-feature]')];
+        function activateFeature(row) {
+            if (!row) return;
+            const key = row.dataset.feature;
+            rows.forEach(item => item.classList.toggle('is-previewing', item === row));
+            stageSlides.forEach(slide => slide.classList.toggle('is-active', slide.dataset.slide === key));
+            if (stageCaption && row.dataset.caption) stageCaption.textContent = row.dataset.caption;
+        }
+        rows.forEach(row => {
+            row.addEventListener('pointerenter', () => activateFeature(row));
+            row.addEventListener('focusin', () => activateFeature(row));
+            row.addEventListener('toggle', () => {
+                if (row.open) activateFeature(row);
+            });
+        });
+        instruments.addEventListener('pointerleave', () => {
+            const current = rows.find(item => item.open) || rows[0];
+            activateFeature(current);
+        });
+    }
+
+    // Interactive Agent Access scenarios and proposal buttons.
+    const agentCases = [...document.querySelectorAll('[data-agent-case]')];
+    const agentPanels = [...document.querySelectorAll('[data-agent-panel]')];
+    const agentClient = $('[data-agent-client]');
+    const agentClients = {
+        flow: 'Cursor · Connected locally',
+        history: 'Claude Code · Connected locally',
+        proposals: 'Codex · Connected locally'
+    };
+    if (agentCases.length && agentPanels.length) {
+        function selectCase(key) {
+            agentCases.forEach(tab => {
+                const active = tab.dataset.agentCase === key;
+                tab.classList.toggle('is-active', active);
+                tab.setAttribute('aria-selected', String(active));
+            });
+            agentPanels.forEach(panel => {
+                panel.classList.toggle('is-active', panel.dataset.agentPanel === key);
+            });
+            if (agentClient && agentClients[key]) agentClient.textContent = agentClients[key];
+        }
+        agentCases.forEach(tab => {
+            tab.addEventListener('click', () => {
+                selectCase(tab.dataset.agentCase);
+                cue('click');
+            });
+            tab.addEventListener('pointerenter', event => {
+                if (event.pointerType === 'mouse') selectCase(tab.dataset.agentCase);
+            });
+        });
+        document.querySelectorAll('[data-proposal-action]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const card = btn.closest('[data-proposal]');
+                const feedback = card?.querySelector('[data-proposal-feedback]');
+                const tag = card?.querySelector('.proposal-tag');
+                const approved = btn.dataset.proposalAction === 'approve';
+                cue('click');
+                if (feedback) {
+                    feedback.textContent = approved ? 'Approved · Applied in Flumen' : 'Declined · Nothing changed';
+                    feedback.classList.toggle('is-declined', !approved);
+                }
+                if (tag) tag.textContent = approved ? 'Approved' : 'Declined';
+            });
+        });
+    }
+
+    // Context-aware Fluid Island header via IntersectionObserver (zero scroll listeners).
+    const siteHeader = $('header.dark');
+    const heroSection = $('.hero');
+    const darkSections = [...document.querySelectorAll('main > .dark, footer.dark')];
+    if (siteHeader && heroSection && 'IntersectionObserver' in window) {
+        let heroVisible = true;
+        const activeDark = new Set();
+        function syncIsland() {
+            const stuck = !heroVisible;
+            siteHeader.classList.toggle('is-stuck', stuck);
+            siteHeader.classList.toggle('on-light', stuck && activeDark.size === 0);
+        }
+        const heroObserver = new IntersectionObserver(([entry]) => {
+            heroVisible = entry.isIntersecting;
+            syncIsland();
+        }, { threshold: 0.28 });
+        heroObserver.observe(heroSection);
+
+        const darkObserver = new IntersectionObserver(entries => {
+            for (const entry of entries) {
+                if (entry.isIntersecting) activeDark.add(entry.target);
+                else activeDark.delete(entry.target);
+            }
+            syncIsland();
+        }, { rootMargin: '-32px 0px -92% 0px' });
+        darkSections.forEach(section => {
+            if (section !== heroSection) darkObserver.observe(section);
+        });
+    }
 
     // Play the supplied film on demand. Keep the controls outside its frame.
     const video = cinema.querySelector('video');
@@ -821,7 +944,7 @@
         if (document.hidden || !stillness.open) return;
         testTimeout = null;
         stillness.classList.add('done');
-        testText.textContent = 'Stay here for one unbroken minute.';
+        testText.textContent = 'Stay here for sixty unbroken seconds.';
         stillResult.hidden = false;
         track('stillness_test_completed');
         if (reduced.matches) {
@@ -847,7 +970,7 @@
     }
     $('[data-open="stillness"]').addEventListener('click', () => {
         show(stillness);
-        startTest('Stay here for one unbroken minute.');
+        startTest('Stay here for sixty unbroken seconds.');
     });
     stillness.addEventListener('close', resetTest);
     document.addEventListener('visibilitychange', () => {
@@ -857,7 +980,166 @@
             if (cinema.open) video.pause();
             if (stillness.open && testTimeout) resetTest();
         } else if (stillness.open && testTimeout) {
-            startTest('Welcome back. The minute starts again.');
+            startTest('You left the tab. The minute starts over.');
         }
     });
+
+    // Cursor-anchored halftone dither fill on primary pills, using the exact halftone.js cloth light.
+    if (!reduced.matches && matchMedia('(hover: hover)').matches) {
+        const smooth = t => {
+            t = Math.min(1, Math.max(0, t));
+            return t * t * (3 - 2 * t);
+        };
+        const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+        // Same incandescent crimson-coral transfer curve as docs/halftone.js.
+        function clothColor(value) {
+            value = clamp(value, 0, 1);
+            const highlight = value * value * value;
+            const r = 5 + 246 * value;
+            const g = 23 * value + 80 * highlight;
+            const b = 19 * value + 66 * highlight;
+            return `rgb(${r | 0},${g | 0},${b | 0})`;
+        }
+
+        function attachDither(btn) {
+            const canvas = document.createElement('canvas');
+            canvas.className = 'btn-dither';
+            canvas.setAttribute('aria-hidden', 'true');
+            btn.prepend(canvas);
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            const pitch = 4.2;
+            let w = 0, h = 0, cells = [];
+            let raf = 0, last = 0, elapsed = 0;
+            let inside = false, fill = 0, hover = 0;
+            let tx = 0, ty = 0, px = 0, py = 0;
+
+            function hash(i) {
+                const s = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+                return s - Math.floor(s);
+            }
+
+            function buildGrid() {
+                const rect = canvas.getBoundingClientRect();
+                if (!rect.width || !rect.height) return;
+                w = rect.width;
+                h = rect.height;
+                const dpr = Math.min(devicePixelRatio || 1, 2);
+                canvas.width = Math.round(w * dpr);
+                canvas.height = Math.round(h * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                cells = [];
+                let idx = 0;
+                for (let y = pitch * .5; y < h + pitch; y += pitch) {
+                    for (let x = pitch * .5; x < w + pitch; x += pitch) {
+                        const u = x / w, v = y / h;
+                        cells.push({
+                            x, y,
+                            u, v,
+                            alpha: .8 + .2 * hash(idx + 53),
+                            n: hash(idx++),
+                            dist: 0
+                        });
+                    }
+                }
+                setOrigin(w * .5, h * .5);
+            }
+
+            function setOrigin(ox, oy) {
+                const maxD = Math.max(
+                    Math.hypot(ox, oy),
+                    Math.hypot(w - ox, oy),
+                    Math.hypot(ox, h - oy),
+                    Math.hypot(w - ox, h - oy),
+                    1
+                );
+                for (const c of cells) c.dist = Math.hypot(c.x - ox, c.y - oy) / maxD;
+            }
+
+            function wake() {
+                if (!raf) {
+                    last = performance.now();
+                    raf = requestAnimationFrame(loop);
+                }
+            }
+
+            function loop(now) {
+                raf = 0;
+                const dt = Math.min(now - last, 48);
+                last = now;
+                elapsed += dt;
+
+                const follow = 1 - Math.exp(-dt / 55);
+                px += (tx - px) * follow;
+                py += (ty - py) * follow;
+                hover += ((inside ? 1 : 0) - hover) * (1 - Math.exp(-dt / 85));
+                fill = clamp(fill + (inside ? dt / 290 : -dt / 250), 0, 1);
+
+                ctx.clearRect(0, 0, w, h);
+                if (fill > .001) {
+                    const phase = elapsed * .0012;
+                    const baseSize = pitch * .8;
+                    for (const c of cells) {
+                        // Cap max threshold at 0.86 so every cell reaches edge = 1 before fill = 1.
+                        const threshold = c.dist * .62 + c.n * .24;
+                        if (threshold >= fill) continue;
+                        const edge = smooth((fill - threshold) / .14);
+                        const near = smooth(1 - Math.hypot(c.x - px, c.y - py) / 92) * hover;
+
+                        // Pure black seams match the hero cloth and keep white text contrast high.
+                        ctx.globalAlpha = edge;
+                        ctx.fillStyle = '#000';
+                        ctx.fillRect(c.x - pitch * .5 - .25, c.y - pitch * .5 - .25, pitch + .5, pitch + .5);
+
+                        // Warm cloth wave lifted into the glowing crimson-coral band so it stands off the dark hero.
+                        const wave = .5 + .5 * Math.cos(c.u * 4.2 + c.v * 2.4 + phase + .45 * near);
+                        const value = .44 + .22 * wave + .32 * near + (1 - edge) * .22;
+                        const size = baseSize * (.62 + .38 * edge);
+                        ctx.globalAlpha = c.alpha * edge;
+                        ctx.fillStyle = clothColor(value);
+                        ctx.fillRect(c.x - size * .5, c.y - size * .5, size, size);
+                    }
+                    ctx.globalAlpha = 1;
+                }
+
+                if (inside || fill > .001) raf = requestAnimationFrame(loop);
+            }
+
+            btn.addEventListener('pointerenter', event => {
+                if (event.pointerType !== 'mouse') return;
+                const rect = btn.getBoundingClientRect();
+                if (!w || Math.abs(rect.width - w) > 1 || Math.abs(rect.height - h) > 1) buildGrid();
+                tx = px = event.clientX - rect.left;
+                ty = py = event.clientY - rect.top;
+                inside = true;
+                setOrigin(tx, ty);
+                wake();
+            });
+            btn.addEventListener('pointermove', event => {
+                if (event.pointerType !== 'mouse') return;
+                const rect = btn.getBoundingClientRect();
+                tx = event.clientX - rect.left;
+                ty = event.clientY - rect.top;
+                if (!inside) {
+                    px = tx; py = ty;
+                    inside = true;
+                    setOrigin(tx, ty);
+                }
+                wake();
+            }, { passive: true });
+            btn.addEventListener('pointerleave', event => {
+                if (event.pointerType !== 'mouse') return;
+                const rect = btn.getBoundingClientRect();
+                inside = false;
+                setOrigin(event.clientX - rect.left, event.clientY - rect.top);
+                wake();
+            });
+
+            if (window.ResizeObserver) new ResizeObserver(buildGrid).observe(btn);
+            else buildGrid();
+        }
+
+        document.querySelectorAll('.primary').forEach(attachDither);
+    }
 })();
