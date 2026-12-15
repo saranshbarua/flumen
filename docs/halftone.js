@@ -102,12 +102,15 @@ function createHalftone(intro, hero, reduced) {
         const fraction = budget / cells;
         const size = pitch * .8;
         dots = [];
+        const half = size / 2;
+        screen.fillStyle = '#fff';
         for (let row = 0; row * pitch < height + pitch; row++) {
+            const y = pitch * (row + .5);
             for (let col = 0; col * pitch < width + pitch; col++) {
                 const x = pitch * (col + .5);
-                const y = pitch * (row + .5);
                 const alpha = .78 + .22 * random();
-                print(screen, x, y, size, alpha);
+                screen.globalAlpha = alpha;
+                screen.fillRect(x - half, y - half, size, size);
                 if (random() < fraction) dots.push({ x, y, size, alpha, arrival: arrival(x / width, y / height) });
             }
         }
@@ -312,7 +315,21 @@ function createHalftone(intro, hero, reduced) {
         if (visible) request();
     });
     observer.observe(hero);
-    const resize = new ResizeObserver(layout);
+    let layoutScheduled = false;
+    function scheduleLayout() {
+        if (layoutScheduled) return;
+        layoutScheduled = true;
+        const run = () => {
+            layoutScheduled = false;
+            layout();
+        };
+        if (intro.open && 'requestIdleCallback' in window) {
+            requestIdleCallback(run, { timeout: 600 });
+        } else {
+            requestAnimationFrame(() => requestAnimationFrame(run));
+        }
+    }
+    const resize = new ResizeObserver(scheduleLayout);
     resize.observe(hero);
     resize.observe(hero.querySelector('.hero-copy'));
     document.addEventListener('visibilitychange', () => {

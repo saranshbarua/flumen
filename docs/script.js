@@ -93,27 +93,128 @@
                 target.classList.remove('waiting');
                 reveal.unobserve(target);
             }
-        }, { rootMargin: '0px 0px -4%' });
-        const maskedHeadings = new Set(document.querySelectorAll('#philosophy > h2, .features-lead > h2, #agents-heading, .closing > h2'));
-        document.querySelectorAll('#philosophy > h2, #philosophy .philosophy-copy > *, .reel > *, .still > *, .split > h2, .features-lead > h2, .bezel-stage, .agents-head > *, .agent-case, .bezel-agent, details, .byline, blockquote, .support, .closing > *').forEach(node => {
-            if (node.getBoundingClientRect().top < innerHeight) return;
-            if (maskedHeadings.has(node)) {
-                const lines = node.innerHTML.split(/<br\s*\/?>/i).map(s => s.trim()).filter(Boolean);
-                node.replaceChildren(...lines.map((html, index) => {
-                    const line = document.createElement('span');
-                    line.className = 'reveal-line';
-                    line.style.setProperty('--line', index);
-                    const inner = document.createElement('span');
-                    inner.className = 'reveal-line-inner';
-                    inner.innerHTML = html;
-                    line.append(inner);
-                    return line;
-                }));
-                node.classList.add('reveal-masked', 'waiting');
-            } else {
-                node.classList.add('reveal', 'waiting');
+        }, { rootMargin: '0px 0px -10% 0px', threshold: 0.01 });
+
+        const splitProseLines = node => {
+            const raw = node.dataset.rawText ?? node.textContent.replace(/\s+/g, ' ').trim();
+            node.dataset.rawText = raw;
+            const words = raw.split(' ');
+            const spans = words.map(word => {
+                const span = document.createElement('span');
+                span.textContent = word;
+                return span;
+            });
+            node.replaceChildren(...spans.flatMap((span, i) => (i ? [document.createTextNode(' '), span] : [span])));
+            const groups = [];
+            let currentTop = null;
+            for (const span of spans) {
+                const top = span.offsetTop;
+                if (currentTop === null || Math.abs(top - currentTop) > 2) {
+                    groups.push([span.textContent]);
+                    currentTop = top;
+                } else {
+                    groups[groups.length - 1].push(span.textContent);
+                }
             }
-            reveal.observe(node);
+            node.replaceChildren(...groups.map((lineWords, index) => {
+                const line = document.createElement('span');
+                line.className = 'prose-line';
+                line.style.setProperty('--line', index);
+                const inner = document.createElement('span');
+                inner.className = 'prose-line-inner';
+                inner.textContent = lineWords.join(' ');
+                line.append(inner);
+                return line;
+            }));
+        };
+
+        const titleNodes = new Set(document.querySelectorAll('#philosophy > h2, .features-lead > h2, #agents-heading, #still-question, #faq > h2, .byline > h2, .closing > h2'));
+        const proseNodes = new Set(document.querySelectorAll('#philosophy .philosophy-copy p, .agents-lead, .maker blockquote p'));
+        const metaNodes = new Set(document.querySelectorAll('.eyebrow, .still .breath, .still .link, .byline > .social, .maker .support, .closing-actions'));
+        const trackedProse = [];
+
+        // Batch all geometry reads before mutating the DOM to prevent layout thrashing.
+        const candidates = [...document.querySelectorAll('#philosophy > h2, #philosophy .philosophy-copy p, .reel > *, .features-lead > h2, .bezel-stage, .instruments details, .eyebrow, #agents-heading, .agents-lead, .agent-case, .bezel-agent, #still-question, .still .breath, .still .link, #faq > h2, #faq details, .byline > h2, .byline > .social, .maker blockquote p, .maker .support, .closing > h2, .closing-actions')];
+        const initReveals = () => {
+            const belowFold = candidates.filter(node => node.getBoundingClientRect().top >= innerHeight);
+
+            belowFold.forEach(node => {
+                if (titleNodes.has(node)) {
+                    const lines = node.innerHTML.split(/<br\s*\/?>/i).map(s => s.trim()).filter(Boolean);
+                    const parsedLines = lines.map(html => {
+                        const tmp = document.createElement('span');
+                        tmp.innerHTML = html;
+                        return tmp.textContent.trim();
+                    });
+                    node.setAttribute('aria-label', parsedLines.join(' '));
+                    const fragments = [];
+                    parsedLines.forEach((text, lineIndex) => {
+                        if (lineIndex) fragments.push(document.createElement('br'));
+                        const lineChars = text.replace(/\s+/g, '').length;
+                        const lineStep = lineChars > 1 ? Math.min(24, 240 / (lineChars - 1)) : 0;
+                        const lineStart = lineIndex * 130;
+                        let idx = 0;
+                        text.split(/\s+/).forEach((word, wordIndex) => {
+                            if (wordIndex) fragments.push(document.createTextNode(' '));
+                            const group = document.createElement('span');
+                            group.className = 'reveal-word';
+                            [...word].forEach(glyph => {
+                                const char = document.createElement('span');
+                                char.className = 'reveal-char';
+                                char.setAttribute('aria-hidden', 'true');
+                                char.style.setProperty('--char-delay', `${Math.round(lineStart + idx++ * lineStep)}ms`);
+                                char.textContent = glyph;
+                                group.append(char);
+                            });
+                            fragments.push(group);
+                        });
+                    });
+                    node.replaceChildren(...fragments);
+                    node.classList.add('reveal-masked', 'waiting');
+                } else if (proseNodes.has(node)) {
+                    node.classList.add('reveal-prose', 'waiting');
+                    trackedProse.push(node);
+                } else if (metaNodes.has(node)) {
+                    node.classList.add('reveal-meta', 'waiting');
+                } else {
+                    node.classList.add('reveal', 'waiting');
+                }
+                reveal.observe(node);
+            });
+
+            if (trackedProse.length) {
+                requestAnimationFrame(() => {
+                    for (const node of trackedProse) {
+                        if (node.classList.contains('waiting')) splitProseLines(node);
+                    }
+                });
+            }
+        };
+        if ('requestIdleCallback' in window) requestIdleCallback(initReveals, { timeout: 300 });
+        else requestAnimationFrame(initReveals);
+
+        let lastWidth = innerWidth;
+        let resizeTimer;
+        addEventListener('resize', () => {
+            if (innerWidth === lastWidth) return;
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                lastWidth = innerWidth;
+                for (const node of trackedProse) {
+                    if (node.classList.contains('waiting')) {
+                        splitProseLines(node);
+                    } else if (node.classList.contains('reveal-prose') && node.dataset.rawText) {
+                        node.textContent = node.dataset.rawText;
+                        node.classList.remove('reveal-prose');
+                    }
+                }
+            }, 140);
+        });
+
+        document.fonts?.ready.then(() => {
+            for (const node of trackedProse) {
+                if (node.classList.contains('waiting')) splitProseLines(node);
+            }
         });
     }
 
