@@ -6,13 +6,18 @@
     <title>Flumen - Focus Timer for macOS | Free for personal use</title>
     <meta name="description" content="Flumen is a local-first focus timer for the macOS menu bar. Give one task an uninterrupted block of time, take guided breaks, and review your work by project. Free for personal use.">
 
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-7EW520KHKG"></script>
+    <!-- Google tag (gtag.js) — stub queues early events; script loads after first paint -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
       gtag('config', 'G-7EW520KHKG');
+      window.addEventListener('load', function () {
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtag/js?id=G-7EW520KHKG';
+        document.head.appendChild(s);
+      }, { once: true });
     </script>
 
     <!-- Open Graph -->
@@ -140,7 +145,6 @@
             <a href="#faq">FAQ</a>
         </nav>
         <div class="tools">
-            <button data-sound aria-label="Site sound" aria-pressed="true"><svg aria-hidden="true"><use href="#wave"/></svg>Sound <span>on</span></button>
             <a class="link" href="https://github.com/saranshbarua/flumen/releases/latest/download/Flumen_macOS_Universal.zip" data-download="header">Download <svg aria-hidden="true"><use href="#arrow"/></svg></a>
         </div>
     </header>
@@ -188,27 +192,23 @@
                 <div class="bezel bezel-stage">
                     <div class="feature-stage" aria-hidden="true">
                     <div class="stage-chrome">
-                        <span class="stage-menubar">
-                            <span class="mb-dot"></span>
-                            <span class="mb-time">18:42</span>
-                        </span>
                         <span class="stage-caption" data-stage-caption>Focus block · ⌥⇧P</span>
                     </div>
                     <div class="stage-viewport">
                         <div class="stage-slide is-active" data-slide="focus">
-                            <img src="./assets/main-timer.png" alt="Flumen focus timer popover" loading="lazy">
+                            <img src="./assets/main-timer.webp" width="772" height="1132" decoding="async" loading="lazy" alt="Flumen focus timer popover">
                         </div>
                         <div class="stage-slide" data-slide="shelf">
-                            <img src="./assets/task-shelf.png" alt="Flumen Task Shelf popover" loading="lazy">
+                            <img src="./assets/task-shelf.webp" width="772" height="1132" decoding="async" loading="lazy" alt="Flumen Task Shelf popover">
                         </div>
                         <div class="stage-slide" data-slide="breaks">
-                            <img src="./assets/long-break.png" alt="Flumen guided break popover" loading="lazy">
+                            <img src="./assets/long-break.webp" width="772" height="1132" decoding="async" loading="lazy" alt="Flumen guided break popover">
                         </div>
                         <div class="stage-slide" data-slide="reports">
-                            <img src="./assets/analytics-report-1.png" alt="Flumen Reports popover" loading="lazy">
+                            <img src="./assets/analytics-report-1.webp" width="772" height="1132" decoding="async" loading="lazy" alt="Flumen Reports popover">
                         </div>
                         <div class="stage-slide" data-slide="local">
-                            <img src="./assets/settings.png" alt="Flumen Settings popover" loading="lazy">
+                            <img src="./assets/settings.webp" width="772" height="1132" decoding="async" loading="lazy" alt="Flumen Settings popover">
                         </div>
                     </div>
                 </div>
@@ -240,7 +240,7 @@
 
         <section id="agents" class="agents" aria-labelledby="agents-heading">
             <div class="agents-head">
-                <p class="eyebrow"><img src="./assets/mcp-icon-dark-256.png" width="20" height="20" alt="" aria-hidden="true">Agent Access · Local MCP</p>
+                <p class="eyebrow">Agent Access · Local MCP</p>
                 <h2 id="agents-heading">Let your agents<br>handle the clock.</h2>
                 <p class="agents-lead">Connect Cursor, Claude Code, or Codex locally over MCP. Off by default, and every change asks for your approval first.</p>
             </div>
@@ -342,7 +342,9 @@
 
         <section class="still" aria-labelledby="still-question">
             <h2 id="still-question">Give one minute to nothing else.</h2>
-            <span class="breath" aria-hidden="true"></span>
+            <button type="button" class="breath" data-open="stillness" aria-label="Start a one-minute stillness timer">
+                <span>1:00</span>
+            </button>
             <button class="link" data-open="stillness">Try a minute of stillness <svg aria-hidden="true"><use href="#arrow"/></svg></button>
         </section>
 
@@ -464,8 +466,8 @@
             Download Flumen <svg aria-hidden="true"><use href="#arrow"/></svg>
         </a>
     </dialog>
-    <script src="./assets/vendor/lenis.min.js"></script>
-    <script src="./halftone.js"></script>
-    <script src="./script.js"></script>
+    <script defer src="./assets/vendor/lenis.min.js"></script>
+    <script defer src="./halftone.js"></script>
+    <script defer src="./script.js"></script>
 </body>
 </html>
