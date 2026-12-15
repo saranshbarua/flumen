@@ -1,13 +1,10 @@
 # MCP icon source
 
-`mcp-icon.png` (128×128) is derived from `marketing/branding/assets/logo-mark.png`.
+`mcp-icon.png` (256×256) is the light-red p2 Gerstner Flumen mark kept as a local reference copy of `docs/assets/mcp-icon-light-256.png`.
 
-The packaged helper embeds this PNG as a SEP-973 `data:image/png;base64,...` URI in `FlumenMCPIcons.swift`, so `Contents/Helpers/flumen-mcp` stays self-contained.
+`FlumenMCPIcons.swift` exposes themed (`light` / `dark`) `serverInfo.icons` and `serverInfo.websiteUrl` in the MCP `initialize` response per the 2025-11-25 specification:
 
-To regenerate after a brand update:
+- Hosted GitHub Pages PNGs (`256x256`) and SVGs (`any`) under `https://saranshbarua.github.io/flumen/assets/`
+- Embedded 64×64 base64 `data:image/png` fallbacks so clients can render the mark offline or before `docs/` is deployed from `main`
 
-```bash
-sips -z 128 128 marketing/branding/assets/logo-mark.png \
-  --out macos/Pomodoro/MCP/Resources/mcp-icon.png
-# then refresh the base64 constant in FlumenMCPIcons.swift
-```
+Tools, resources, and prompts omit optional icon fields to keep list payloads compact and compatible.

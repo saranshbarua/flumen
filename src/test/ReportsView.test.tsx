@@ -31,7 +31,7 @@ vi.mock('../services/nativeBridge', () => ({
     db_getReports: vi.fn(),
     showNotification: vi.fn(),
     updateMenuBar: vi.fn(),
-    playClickSound: vi.fn(),
+    playSound: vi.fn(),
     saveState: vi.fn(),
     loadState: vi.fn(),
     db_loadInitialData: vi.fn(),

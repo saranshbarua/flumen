@@ -1,7 +1,5 @@
 import React from 'react';
 import { usePomodoroStore } from '../state/pomodoroStore';
-import { theme } from './theme';
-import { NativeBridge } from '../services/nativeBridge';
 
 interface ControlsProps {}
 
@@ -10,7 +8,6 @@ interface ControlsProps {}
  */
 const Controls: React.FC<ControlsProps> = () => {
   const status = usePomodoroStore((state) => state.timer.status);
-  const config = usePomodoroStore((state) => state.config);
   const start = usePomodoroStore((state) => state.startTimer);
   const pause = usePomodoroStore((state) => state.pauseTimer);
   const reset = usePomodoroStore((state) => state.resetTimer);
@@ -19,8 +16,7 @@ const Controls: React.FC<ControlsProps> = () => {
   const isRunning = status === 'running';
   const iconStrokeWidth = 1.5;
 
-  const handleAction = (action: () => void, shouldSound: boolean = false) => {
-    if (shouldSound && config.soundEnabled) NativeBridge.playClickSound();
+  const handleAction = (action: () => void) => {
     action();
   };
 
@@ -49,7 +45,7 @@ const Controls: React.FC<ControlsProps> = () => {
 
       {/* Main Start/Pause Pill */}
       <button 
-        onClick={() => handleAction(isRunning ? pause : start, !isRunning)} 
+        onClick={() => handleAction(isRunning ? pause : start)} 
         style={mainPillButtonStyle}
         aria-label={isRunning ? 'Pause timer' : 'Start timer'}
       >

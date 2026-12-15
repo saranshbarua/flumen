@@ -4,9 +4,12 @@
 ![Platform](https://img.shields.io/badge/platform-macOS-lightgrey)
 ![License](https://img.shields.io/badge/license-Non--Commercial-red)
 
-A beautiful, free focus timer for macOS. Lives in your menu bar, stores data locally, and stays out of your way. No bloat, no paywalls, no cloud.
+A minimalist focus timer for macOS, free for personal use. Lives in your menu bar and stays out of your way.
 
-![Flumen for macOS](docs/assets/banner.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-hero-dark.png">
+  <img alt="Flumen: a focus timer with an analogue soul" src="docs/assets/readme-hero-light.png" width="800">
+</picture>
 
 ---
 
@@ -16,16 +19,15 @@ A beautiful, free focus timer for macOS. Lives in your menu bar, stores data loc
 
 To install and run the app:
 1. Download the `Flumen_macOS_Universal.zip` from the link above.
-2. Unzip the file to your **Applications** folder.
-3. **Right-click** `Flumen.app` and select **Open**.
-4. Click **Open** again in the security dialog (this is required for the first launch as the app is currently ad-hoc signed).
+2. Unzip the file and move `Flumen.app` to your **Applications** folder.
+3. Open `Flumen.app`. macOS will say it can't verify the app. Click **Done**.
+4. Open **System Settings** > **Privacy & Security**, scroll down to **Security**, and click **Open Anyway** next to the Flumen message. The button stays there for about an hour after you try to open the app.
+5. Click **Open** in the dialog that follows and enter your login password.
 
-> [!TIP]
-> **If macOS blocks the app or asks to move it to the Bin:**
-> 1. Open **System Settings** > **Privacy & Security**.
-> 2. Scroll down to the **Security** section.
-> 3. You will see a message: *"Flumen.app was blocked from use because it is not from an identified developer."*
-> 4. Click **Open Anyway** and enter your password if prompted.
+You only need to do this once, because Flumen is currently ad-hoc signed and not notarized by Apple. After that, it opens normally.
+
+> [!NOTE]
+> **On macOS 13 Ventura or 14 Sonoma**, you can instead **Control-click** (or right-click) `Flumen.app` in Finder, choose **Open**, then click **Open** again. Apple removed this shortcut in macOS 15 Sequoia.
 
 ---
 
@@ -36,6 +38,9 @@ To install and run the app:
 - **Floating Popup**: Popover-style interface that stays on top when you need it without stealing focus.
 - **Global Shortcuts**: Toggle visibility from anywhere with `⌥⇧P` (Option+Shift+P).
 - **Space-Aware**: The timer follows you across Mission Control spaces automatically.
+
+### Agent Access (MCP)
+Optional local agent integration: a bundled `flumen-mcp` stdio helper talks to the open Flumen app. Agent Access is **off by default**; turning it on runs a consent screen, and you can use **Ask before applying** to require approval for each write. Setup steps and client examples: [docs/MCP-SETUP.md](docs/MCP-SETUP.md).
 
 ### Integrated Analytics & Tasks
 - **Task Focused**: A slide-up "Task Shelf" to manage your session goals without distraction.
@@ -100,6 +105,7 @@ Explore the technical details:
 - [Architecture](docs/CODEBASE.md) - Deep dive into the hybrid bridge.
 - [Full Feature List](docs/FEATURES.md) - Detailed breakdown of capabilities.
 - [Testing Strategy](docs/TESTING.md) - Our approach to quality.
+- [Releasing Guide](docs/RELEASING.md) - One-click staging and production releases via GitHub Actions.
 
 ---
 

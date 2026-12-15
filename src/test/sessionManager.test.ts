@@ -10,6 +10,7 @@ describe('SessionManager', () => {
     autoStartFocus: false,
     autoStartBreaks: false,
     soundEnabled: true,
+    soundVolume: 1,
     globalHotKeyEnabled: false,
   };
 

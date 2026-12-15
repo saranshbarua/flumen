@@ -8,7 +8,7 @@ set -e
 
 # --- Configuration ---
 APP_NAME="Flumen"
-VERSION=$(grep '"version":' package.json | cut -d'"' -f4)
+VERSION="${FLUMEN_VERSION:-$(grep '"version":' package.json | cut -d'"' -f4)}"
 APP_BUNDLE="$APP_NAME.app"
 CONTENTS_DIR="$APP_BUNDLE/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
@@ -96,8 +96,9 @@ fi
 echo "📄 Copying Info.plist and Icon..."
 cp "macos/Pomodoro/Info.plist" "$CONTENTS_DIR/"
 cp "macos/Pomodoro/Sources/AppIcon.icns" "$RESOURCES_DIR/"
-cp "macos/Pomodoro/Sources/MenuBarIcon.png" "$RESOURCES_DIR/"
-cp "macos/Pomodoro/Sources/MenuBarIcon@2x.png" "$RESOURCES_DIR/"
+cp "macos/Pomodoro/Sources/FlumenMenu18Template.png" "$RESOURCES_DIR/"
+cp "macos/Pomodoro/Sources/FlumenMenu18Template@2x.png" "$RESOURCES_DIR/"
+cp "macos/Pomodoro/Sources/FlumenMenu18Template@3x.png" "$RESOURCES_DIR/"
 
 # 5.1 Inject Version into Info.plist
 # This ensures CFBundleShortVersionString always matches package.json
@@ -124,7 +125,9 @@ plutil -replace CFBundleVersion -string "$BUILD_NUMBER" "$CONTENTS_DIR/Info.plis
 echo "📂 Copying React bundle and audio..."
 mkdir -p "$RESOURCES_DIR/dist"
 cp -R dist/* "$RESOURCES_DIR/dist/"
-cp src/assets/click.mp3 "$RESOURCES_DIR/"
+mkdir -p "$RESOURCES_DIR/Sounds"
+cp macos/Pomodoro/Sources/Sounds/*.mp3 "$RESOURCES_DIR/Sounds/"
+cp macos/Pomodoro/Sources/Sounds/zen-notification.caf "$RESOURCES_DIR/"
 
 # 7. Sign nested components before the app bundle.
 if [ "$SIGNING_IDENTITY" = "-" ]; then
@@ -169,8 +172,9 @@ echo "Upload $ZIP_NAME to GitHub Releases or Product Hunt."
 echo ""
 if [ "$SIGNING_IDENTITY" = "-" ]; then
   echo "⚠️  Reminder for Users:"
-  echo "Since the app is ad-hoc signed, users must Right-Click > Open"
-  echo "the first time to bypass the 'Unidentified Developer' warning."
+  echo "Since the app is ad-hoc signed, on macOS 15+ users must open it once, click Done,"
+  echo "then go to System Settings > Privacy & Security > Open Anyway (within about an hour)."
+  echo "On macOS 13-14, Right-Click > Open still works."
 else
   echo "✅ Developer ID signing complete. Notarize the ZIP before distribution."
 fi

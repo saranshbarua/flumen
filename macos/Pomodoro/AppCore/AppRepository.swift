@@ -112,67 +112,19 @@ public final class AppRepository: @unchecked Sendable {
         externalReference: String? = nil,
         idempotencyKey: String? = nil
     ) throws -> [String: Any] {
-        guard (1...86_400).contains(duration) else { throw validation("durationSeconds must be between 1 and 86400.") }
         guard ["timer", "manual", "agent"].contains(source) else { throw validation("Invalid activity source.") }
         guard ["observed", "user_supplied", "inferred"].contains(durationOrigin) else { throw validation("Invalid duration origin.") }
         let activityID = UUID().uuidString
         let recordedAt = Date()
         let offset = TimeZone.current.secondsFromGMT(for: timestamp) / 60
-        let end = timestamp.addingTimeInterval(TimeInterval(duration))
-        // Reject not-yet-started work. Ends may sit slightly ahead of "now" when a
-        // caller supplies start=now with a duration (common for immediate logs).
-        if timestamp > recordedAt.addingTimeInterval(120) {
-            throw validation("Activity cannot start more than two minutes in the future.")
-        }
-        if end > recordedAt.addingTimeInterval(86_400) {
-            throw validation("Activity end time is more than 24 hours in the future.")
-        }
+        try validateActivityWindow(duration: duration, start: timestamp, now: recordedAt)
 
         return try database.dbPool.write { db in
-            if let idempotencyKey, let sourceClient,
-               let row = try Row.fetchOne(
-                   db,
-                   sql: "SELECT * FROM session_logs WHERE source_client = ? AND idempotency_key = ?",
-                   arguments: [sourceClient, idempotencyKey]
-               ) {
-                return activityDictionary(row)
+            if let existing = try existingIdempotentActivity(sourceClient: sourceClient, idempotencyKey: idempotencyKey, in: db) {
+                return activityDictionary(existing)
             }
-            try ensureProject(projectId, in: db)
-            if let taskId {
-                guard try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM tasks WHERE id = ?", arguments: [taskId]) == 1 else {
-                    throw notFound("task", taskId)
-                }
-            }
-
-            let overlaps = try Row.fetchAll(db, sql: """
-                SELECT * FROM session_logs
-                WHERE timestamp < ?
-                  AND DATETIME(timestamp, '+' || duration_seconds || ' seconds') > ?
-                LIMIT 10
-                """, arguments: [end, timestamp])
-            if let exact = overlaps.first(where: {
-                let existingStart: Date = $0["timestamp"]
-                let existingDuration: Int = $0["duration_seconds"]
-                let existingTitle: String? = $0["task_title"]
-                let existingProject: String? = $0["project_id"]
-                return abs(existingStart.timeIntervalSince(timestamp)) < 0.5
-                    && existingDuration == duration
-                    && existingTitle == clean(taskTitle)
-                    && existingProject == clean(projectId)
-            }) {
-                throw IPCStructuredError(
-                    code: "duplicate_activity",
-                    message: "An exact duplicate activity already exists.",
-                    details: ["activityId": .string(exact["id"] as String)]
-                )
-            }
-            if !overlaps.isEmpty {
-                throw IPCStructuredError(
-                    code: "activity_overlap",
-                    message: "The proposed time overlaps existing recorded activity.",
-                    details: ["activityIds": .array(overlaps.map { .string($0["id"] as String) })]
-                )
-            }
+            try ensureActivityReferences(taskId: taskId, projectId: projectId, in: db)
+            try ensureNoOverlap(start: timestamp, duration: duration, taskTitle: taskTitle, projectId: projectId, in: db)
 
             try db.execute(sql: """
                 INSERT INTO session_logs
@@ -189,6 +141,177 @@ public final class AppRepository: @unchecked Sendable {
                 ])
             let row = try Row.fetchOne(db, sql: "SELECT * FROM session_logs WHERE id = ?", arguments: [activityID])!
             return activityDictionary(row)
+        }
+    }
+
+    // MARK: - Agent pre-checks (read-only; mirror the write paths so impossible proposals never reach the person)
+
+    public func checkNewActivity(
+        duration: Int,
+        timestamp: Date,
+        taskId: String?,
+        taskTitle: String?,
+        projectId: String?,
+        sourceClient: String?,
+        idempotencyKey: String?
+    ) throws {
+        try validateActivityWindow(duration: duration, start: timestamp, now: Date())
+        try database.dbPool.read { db in
+            if try existingIdempotentActivity(sourceClient: sourceClient, idempotencyKey: idempotencyKey, in: db) != nil { return }
+            try ensureActivityReferences(taskId: taskId, projectId: projectId, in: db)
+            try ensureNoOverlap(start: timestamp, duration: duration, taskTitle: taskTitle, projectId: projectId, in: db)
+        }
+    }
+
+    public func checkNewTask(title: String, estimatedPomos: Int, projectId: String?) throws {
+        _ = try validatedTitle(title)
+        guard (1...100).contains(estimatedPomos) else { throw validation("estimatedPomos must be between 1 and 100.") }
+        try database.dbPool.read { db in try ensureProject(projectId, in: db) }
+    }
+
+    /// - Parameter requiredStatus: 0 open, 1 completed; nil accepts any non-archived status.
+    public func checkTask(id: String, expectedRevision: Int, requiredStatus: Int? = nil) throws {
+        try database.dbPool.read { db in
+            guard let row = try Row.fetchOne(db, sql: "SELECT revision, status FROM tasks WHERE id = ?", arguments: [id]) else {
+                throw notFound("task", id)
+            }
+            let revision: Int = row["revision"]
+            guard revision == expectedRevision else {
+                throw conflict("Task was changed since you read it. Read it again for the current revision.", currentRevision: revision)
+            }
+            let status: Int = row["status"]
+            if status == 2 { throw validation("Task \(id) is archived.") }
+            if let requiredStatus, status != requiredStatus {
+                throw validation(requiredStatus == 0 ? "Task \(id) is already complete." : "Task \(id) is not complete.")
+            }
+        }
+    }
+
+    public func checkActivity(
+        id: String,
+        expectedRevision: Int,
+        duration: Int? = nil,
+        timestamp: Date? = nil,
+        title: String? = nil,
+        projectId: String?
+    ) throws {
+        if let title {
+            _ = try validatedTitle(title)
+        }
+        try database.dbPool.read { db in
+            guard let current = try Row.fetchOne(db, sql: "SELECT * FROM session_logs WHERE id = ?", arguments: [id]) else {
+                throw notFound("activity", id)
+            }
+            let revision: Int = current["revision"]
+            guard revision == expectedRevision else {
+                throw conflict("Activity was changed since you read it. Read it again for the current revision.", currentRevision: revision)
+            }
+            try ensureProject(projectId, in: db)
+            let newDuration = duration ?? (current["duration_seconds"] as Int)
+            let newTimestamp = timestamp ?? (current["timestamp"] as Date)
+            let newTitle = title ?? (current["task_title"] as String?)
+            let newProject = projectId ?? (current["project_id"] as String?)
+            try validateActivityWindow(duration: newDuration, start: newTimestamp, now: Date())
+            try ensureNoOverlap(
+                start: newTimestamp,
+                duration: newDuration,
+                taskTitle: newTitle,
+                projectId: newProject,
+                excludingId: id,
+                in: db
+            )
+        }
+    }
+
+    // MARK: - Completing tasks with their sessions
+
+    /// What completing a task will record: the sessions still missing from its estimate.
+    public struct TaskCompletionPlanItem: Sendable {
+        public let taskId: String
+        public let expectedRevision: Int
+        public let title: String
+        public let remainingSessions: Int
+    }
+
+    /// Validates that each task is open at the expected revision and returns how many sessions it still needs.
+    public func planTaskCompletions(_ requests: [(taskId: String, expectedRevision: Int)]) throws -> [TaskCompletionPlanItem] {
+        guard !requests.isEmpty else { throw validation("tasks must list at least one task.") }
+        guard requests.count <= 50 else { throw validation("Complete at most 50 tasks at a time.") }
+        guard Set(requests.map(\.taskId)).count == requests.count else { throw validation("tasks lists the same task more than once.") }
+        return try database.dbPool.read { db in
+            try requests.map { request in
+                let row = try openTaskRow(id: request.taskId, expectedRevision: request.expectedRevision, in: db)
+                let estimated: Int = row["estimated_pomos"]
+                let completed: Int = row["completed_pomos"]
+                return TaskCompletionPlanItem(
+                    taskId: request.taskId,
+                    expectedRevision: request.expectedRevision,
+                    title: row["title"],
+                    remainingSessions: max(0, estimated - completed)
+                )
+            }
+        }
+    }
+
+    /// Logs each task's remaining sessions back-to-back from `start`, fills its session count to the
+    /// estimate, and marks it complete, all in one transaction. Sessions count as completed focus
+    /// cycles and are recorded with source `agent` so their origin stays visible.
+    public func completeTasksWithSessions(
+        _ plan: [TaskCompletionPlanItem],
+        sessionSeconds: Int,
+        start: Date,
+        sourceClient: String
+    ) throws -> [String: Any] {
+        guard (60...14_400).contains(sessionSeconds) else { throw validation("Session length must be between 1 and 240 minutes.") }
+        let totalSeconds = plan.reduce(0) { $0 + $1.remainingSessions } * sessionSeconds
+        let end = start.addingTimeInterval(TimeInterval(totalSeconds))
+        let now = Date()
+        if totalSeconds > 86_400 { throw validation("Logged sessions cannot exceed 24 hours in one request.") }
+        if end > now.addingTimeInterval(120) { throw validation("Logged sessions cannot end in the future. Use an earlier startedAt.") }
+
+        return try database.dbPool.write { db in
+            var rows: [String: Row] = [:]
+            for item in plan {
+                let row = try openTaskRow(id: item.taskId, expectedRevision: item.expectedRevision, in: db)
+                let remaining = max(0, (row["estimated_pomos"] as Int) - (row["completed_pomos"] as Int))
+                guard remaining == item.remainingSessions else {
+                    throw conflict("Task \(item.taskId) changed after approval.", currentRevision: row["revision"])
+                }
+                rows[item.taskId] = row
+            }
+            if totalSeconds > 0 {
+                try ensureNoOverlap(start: start, duration: totalSeconds, taskTitle: nil, projectId: nil, in: db)
+            }
+
+            var cursor = start
+            var sessions: [[String: Any]] = []
+            var tasks: [[String: Any]] = []
+            for item in plan {
+                let row = rows[item.taskId]!
+                for _ in 0..<item.remainingSessions {
+                    let id = UUID().uuidString
+                    try db.execute(sql: """
+                        INSERT INTO session_logs
+                        (id, task_id, task_title, tag, project_id, estimated_pomos, snapshot_focus_duration,
+                         duration_seconds, is_completion, timestamp, timezone_offset, source, duration_origin,
+                         recorded_at, source_client, revision)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'agent', 'inferred', ?, ?, 1)
+                        """, arguments: [
+                            id, item.taskId, row["title"] as String, row["tag"] as String?, row["project_id"] as String?,
+                            row["estimated_pomos"] as Int, sessionSeconds, sessionSeconds,
+                            cursor, TimeZone.current.secondsFromGMT(for: cursor) / 60, now, clean(sourceClient)
+                        ])
+                    sessions.append(activityDictionary(try Row.fetchOne(db, sql: "SELECT * FROM session_logs WHERE id = ?", arguments: [id])!))
+                    cursor = cursor.addingTimeInterval(TimeInterval(sessionSeconds))
+                }
+                try db.execute(sql: """
+                    UPDATE tasks SET completed_pomos = MAX(completed_pomos, estimated_pomos), status = 1, is_completed = 1,
+                        revision = revision + 1, updated_at = ?
+                    WHERE id = ?
+                    """, arguments: [now, item.taskId])
+                tasks.append(taskDictionary(try Row.fetchOne(db, sql: "SELECT * FROM tasks WHERE id = ?", arguments: [item.taskId])!))
+            }
+            return ["tasks": tasks, "sessions": sessions, "totalSeconds": totalSeconds]
         }
     }
 
@@ -221,6 +344,15 @@ public final class AppRepository: @unchecked Sendable {
         try database.dbPool.read { db in
             try Row.fetchAll(db, sql: "SELECT * FROM projects WHERE is_archived = 0 ORDER BY name COLLATE NOCASE")
                 .map(projectDictionary)
+        }
+    }
+
+    public func activity(byId id: String) throws -> [String: Any]? {
+        try database.dbPool.read { db in
+            guard let row = try Row.fetchOne(db, sql: "SELECT * FROM session_logs WHERE id = ?", arguments: [id]) else {
+                return nil
+            }
+            return activityDictionary(row)
         }
     }
 
@@ -293,10 +425,10 @@ public final class AppRepository: @unchecked Sendable {
         let limit = max(1, min(limit, 50))
         return try database.dbPool.read { db in
             var sql = """
-                SELECT COALESCE(l.task_title, t.title, 'Unselected Activity') title,
-                       l.task_id, l.project_id, SUM(l.duration_seconds) actual_seconds,
-                       MAX(COALESCE(t.estimated_pomos, l.estimated_pomos, 1)) estimated_pomos,
-                       COUNT(*) activity_count, MAX(l.timestamp) last_active
+                SELECT COALESCE(l.task_title, t.title, 'Unselected Activity') AS title,
+                       l.task_id, l.project_id, SUM(l.duration_seconds) AS actual_seconds,
+                       MAX(COALESCE(t.estimated_pomos, l.estimated_pomos, 1)) AS estimated_pomos,
+                       COUNT(*) AS activity_count, MAX(l.timestamp) AS last_active
                 FROM session_logs l LEFT JOIN tasks t ON t.id = l.task_id WHERE 1 = 1
                 """
             var args = StatementArguments()
@@ -308,7 +440,12 @@ public final class AppRepository: @unchecked Sendable {
                 sql += " AND l.project_id = ?"
                 args += [projectId]
             }
-            sql += " GROUP BY title, l.task_id, l.project_id ORDER BY last_active DESC LIMIT ?"
+            // Group by concrete columns — alias `title` collides with tasks.title.
+            sql += """
+                 GROUP BY COALESCE(l.task_title, t.title, 'Unselected Activity'),
+                          l.task_id, l.project_id
+                 ORDER BY last_active DESC LIMIT ?
+                """
             args += [limit]
             let rows = try Row.fetchAll(db, sql: sql, arguments: args)
             return ["comparables": rows.map {
@@ -342,6 +479,27 @@ public final class AppRepository: @unchecked Sendable {
         }
     }
 
+    public func reopenTask(id: String, expectedRevision: Int) throws -> [String: Any] {
+        try database.dbPool.write { db in
+            guard let current = try Row.fetchOne(db, sql: "SELECT * FROM tasks WHERE id = ?", arguments: [id]) else {
+                throw notFound("task", id)
+            }
+            let revision: Int = current["revision"]
+            guard revision == expectedRevision else {
+                throw conflict("Task was changed after approval.", currentRevision: revision)
+            }
+            let status: Int = current["status"]
+            guard status == 1 else {
+                throw validation(status == 2 ? "Archived tasks cannot be reopened." : "Task is already open.")
+            }
+            try db.execute(sql: """
+                UPDATE tasks SET status = 0, is_completed = 0, revision = revision + 1, updated_at = ?
+                WHERE id = ? AND revision = ?
+                """, arguments: [Date(), id, revision])
+            return taskDictionary(try Row.fetchOne(db, sql: "SELECT * FROM tasks WHERE id = ?", arguments: [id])!)
+        }
+    }
+
     public func correctTimeEntry(
         id: String,
         expectedRevision: Int,
@@ -365,14 +523,6 @@ public final class AppRepository: @unchecked Sendable {
                 throw conflict("Activity was changed after approval.", currentRevision: revision)
             }
             try ensureProject(projectId, in: db)
-            let prior = activityDictionary(current)
-            let priorData = try JSONSerialization.data(withJSONObject: prior)
-            let priorJSON = String(decoding: priorData, as: UTF8.self)
-            try db.execute(sql: """
-                INSERT INTO activity_revisions
-                (activity_id, revision, changed_at, source_client, reason, prior_values)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """, arguments: [id, revision, Date(), sourceClient, reason, priorJSON])
             let newDuration = duration ?? (current["duration_seconds"] as Int)
             let newTimestamp = timestamp ?? (current["timestamp"] as Date)
             let newTitle: String?
@@ -382,6 +532,23 @@ public final class AppRepository: @unchecked Sendable {
                 newTitle = current["task_title"] as String?
             }
             let newProject = projectId ?? (current["project_id"] as String?)
+            try validateActivityWindow(duration: newDuration, start: newTimestamp, now: Date())
+            try ensureNoOverlap(
+                start: newTimestamp,
+                duration: newDuration,
+                taskTitle: newTitle,
+                projectId: newProject,
+                excludingId: id,
+                in: db
+            )
+            let prior = activityDictionary(current)
+            let priorData = try JSONSerialization.data(withJSONObject: prior)
+            let priorJSON = String(decoding: priorData, as: UTF8.self)
+            try db.execute(sql: """
+                INSERT INTO activity_revisions
+                (activity_id, revision, changed_at, source_client, reason, prior_values)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, arguments: [id, revision, Date(), sourceClient, reason, priorJSON])
             try db.execute(sql: """
                 UPDATE session_logs SET duration_seconds = ?, timestamp = ?, task_title = ?, project_id = ?,
                     timezone_offset = ?, revision = revision + 1
@@ -397,26 +564,36 @@ public final class AppRepository: @unchecked Sendable {
     public func reports() throws -> [String: Any] {
         try database.dbPool.read { db in
             let daily = try Row.fetchAll(db, sql: """
-                SELECT DATE(timestamp, '+' || timezone_offset || ' minutes') date,
+                SELECT DATE(timestamp, printf('%+d minutes', timezone_offset)) date,
                        SUM(duration_seconds) / 3600.0 hours
                 FROM session_logs WHERE timestamp >= DATETIME('now', '-60 days')
                 GROUP BY date ORDER BY date
                 """)
             let projects = try Row.fetchAll(db, sql: """
-                SELECT COALESCE(p.name, l.tag, 'Untagged') name, SUM(l.duration_seconds) / 3600.0 value
+                SELECT COALESCE(p.name, l.tag, 'Untagged') AS name,
+                       SUM(l.duration_seconds) / 3600.0 AS value
                 FROM session_logs l LEFT JOIN projects p ON l.project_id = p.id
-                GROUP BY name ORDER BY value DESC
+                GROUP BY COALESCE(p.name, l.tag, 'Untagged')
+                ORDER BY value DESC
                 """)
             let breakdown = try fetchReportBreakdown(db)
             let total = try Int.fetchOne(db, sql: "SELECT COALESCE(SUM(duration_seconds), 0) FROM session_logs") ?? 0
             let cycles = try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM session_logs WHERE is_completion = 1") ?? 0
             let dateRows = try String.fetchAll(db, sql: """
-                SELECT DISTINCT DATE(timestamp, '+' || timezone_offset || ' minutes')
-                FROM session_logs ORDER BY 1 DESC
+                SELECT DISTINCT DATE(timestamp, printf('%+d minutes', timezone_offset))
+                FROM session_logs
+                WHERE DATE(timestamp, printf('%+d minutes', timezone_offset)) IS NOT NULL
+                ORDER BY 1 DESC
                 """)
             return [
-                "dailyStats": daily.map { ["date": $0["date"] as String, "hours": $0["hours"] as Double] },
-                "projectDistribution": projects.map { ["name": $0["name"] as String, "value": $0["value"] as Double] },
+                "dailyStats": daily.compactMap { row -> [String: Any]? in
+                    guard let date = row["date"] as String?, let hours = row["hours"] as Double? else { return nil }
+                    return ["date": date, "hours": hours]
+                },
+                "projectDistribution": projects.compactMap { row -> [String: Any]? in
+                    guard let name = row["name"] as String?, let value = row["value"] as Double? else { return nil }
+                    return ["name": name, "value": value]
+                },
                 "totalFocusTime": total,
                 "totalSessions": cycles,
                 "taskBreakdown": breakdown,
@@ -431,24 +608,31 @@ public final class AppRepository: @unchecked Sendable {
         }
     }
 
-    public func cachedOperation(client: String, key: String, operation: String) throws -> JSONValue? {
+    /// Returns the stored result for an idempotency key.
+    /// Throws `idempotency_conflict` when the key was first used with different parameters.
+    public func cachedOperation(client: String, key: String, operation: String, fingerprint: String) throws -> JSONValue? {
         try database.dbPool.read { db in
-            guard let json = try String.fetchOne(db, sql: """
-                SELECT response_json FROM agent_operation_results
+            guard let row = try Row.fetchOne(db, sql: """
+                SELECT response_json, request_fingerprint FROM agent_operation_results
                 WHERE source_client = ? AND idempotency_key = ? AND operation = ?
                 """, arguments: [client, key, operation]) else { return nil }
+            let storedFingerprint: String? = row["request_fingerprint"]
+            if let storedFingerprint, storedFingerprint != fingerprint {
+                throw AgentAccessErrors.idempotencyConflict()
+            }
+            let json: String = row["response_json"]
             return try JSONDecoder().decode(JSONValue.self, from: Data(json.utf8))
         }
     }
 
-    public func storeOperation(client: String, key: String, operation: String, result: JSONValue) throws {
+    public func storeOperation(client: String, key: String, operation: String, fingerprint: String, result: JSONValue) throws {
         let json = String(decoding: try JSONEncoder().encode(result), as: UTF8.self)
         try database.dbPool.write { db in
             try db.execute(sql: """
                 INSERT OR IGNORE INTO agent_operation_results
-                (source_client, idempotency_key, operation, response_json, created_at)
-                VALUES (?, ?, ?, ?, ?)
-                """, arguments: [client, key, operation, json, Date()])
+                (source_client, idempotency_key, operation, response_json, created_at, request_fingerprint)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, arguments: [client, key, operation, json, Date(), fingerprint])
         }
     }
 }
@@ -463,6 +647,99 @@ private func validatedTitle(_ value: String) throws -> String {
     let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !value.isEmpty, value.count <= 300 else { throw validation("Title must be between 1 and 300 characters.") }
     return value
+}
+
+private func validateActivityWindow(duration: Int, start: Date, now: Date) throws {
+    guard (1...86_400).contains(duration) else { throw validation("durationSeconds must be between 1 and 86400.") }
+    // Reject not-yet-started work. Ends may sit slightly ahead of "now" when a
+    // caller supplies start=now with a duration (common for immediate logs).
+    if start > now.addingTimeInterval(120) {
+        throw validation("Activity cannot start more than two minutes in the future.")
+    }
+    if start.addingTimeInterval(TimeInterval(duration)) > now.addingTimeInterval(86_400) {
+        throw validation("Activity end time is more than 24 hours in the future.")
+    }
+}
+
+private func existingIdempotentActivity(sourceClient: String?, idempotencyKey: String?, in db: Database) throws -> Row? {
+    guard let idempotencyKey, let sourceClient else { return nil }
+    return try Row.fetchOne(
+        db,
+        sql: "SELECT * FROM session_logs WHERE source_client = ? AND idempotency_key = ?",
+        arguments: [sourceClient, idempotencyKey]
+    )
+}
+
+private func ensureActivityReferences(taskId: String?, projectId: String?, in db: Database) throws {
+    try ensureProject(projectId, in: db)
+    if let taskId {
+        guard try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM tasks WHERE id = ?", arguments: [taskId]) == 1 else {
+            throw notFound("task", taskId)
+        }
+    }
+}
+
+/// Durations are capped at 24h, so only rows starting in the prior day can overlap.
+/// The lower bound keeps this an indexed range scan instead of a full-history filter.
+private func ensureNoOverlap(
+    start: Date,
+    duration: Int,
+    taskTitle: String?,
+    projectId: String?,
+    excludingId: String? = nil,
+    in db: Database
+) throws {
+    let end = start.addingTimeInterval(TimeInterval(duration))
+    var sql = """
+        SELECT * FROM session_logs
+        WHERE timestamp < ? AND timestamp > ?
+          AND DATETIME(timestamp, '+' || duration_seconds || ' seconds') > ?
+        """
+    var arguments: StatementArguments = [end, start.addingTimeInterval(-86_400), start]
+    if let excludingId {
+        sql += " AND id != ?"
+        arguments += [excludingId]
+    }
+    sql += " LIMIT 10"
+    let overlaps = try Row.fetchAll(db, sql: sql, arguments: arguments)
+    if let exact = overlaps.first(where: {
+        let existingStart: Date = $0["timestamp"]
+        let existingDuration: Int = $0["duration_seconds"]
+        let existingTitle: String? = $0["task_title"]
+        let existingProject: String? = $0["project_id"]
+        return abs(existingStart.timeIntervalSince(start)) < 0.5
+            && existingDuration == duration
+            && existingTitle == clean(taskTitle)
+            && existingProject == clean(projectId)
+    }) {
+        throw IPCStructuredError(
+            code: "duplicate_activity",
+            message: "An exact duplicate activity already exists.",
+            details: ["activityId": .string(exact["id"] as String)]
+        )
+    }
+    if !overlaps.isEmpty {
+        throw IPCStructuredError(
+            code: "activity_overlap",
+            message: "The proposed time overlaps existing recorded activity.",
+            details: ["activityIds": .array(overlaps.map { .string($0["id"] as String) })]
+        )
+    }
+}
+
+private func openTaskRow(id: String, expectedRevision: Int, in db: Database) throws -> Row {
+    guard let row = try Row.fetchOne(db, sql: "SELECT * FROM tasks WHERE id = ?", arguments: [id]) else {
+        throw notFound("task", id)
+    }
+    let revision: Int = row["revision"]
+    guard revision == expectedRevision else {
+        throw conflict("Task \(id) was changed since you read it. Read it again for the current revision.", currentRevision: revision)
+    }
+    let status: Int = row["status"]
+    guard status == 0 else {
+        throw validation(status == 1 ? "Task \(id) is already complete." : "Task \(id) is archived.")
+    }
+    return row
 }
 
 private func ensureProject(_ id: String?, in db: Database) throws {
@@ -518,25 +795,47 @@ private func activityDictionary(_ row: Row) -> [String: Any] {
 }
 
 private func fetchReportBreakdown(_ db: Database) throws -> [[String: Any]] {
+    // Group linked-task logs by task_id so mixed tag/title snapshots on the same
+    // task collapse into one row. Ad-hoc logs (no task_id) still group by the
+    // displayed title + project/tag label.
+    //
+    // Avoid GROUP BY on aliases `title`/`tag` — they collide with tasks.title /
+    // tasks.tag / session_logs.tag and fail under SQLite's ambiguous-column rules.
     let rows = try Row.fetchAll(db, sql: """
-        SELECT COALESCE(l.task_title, t.title, 'Unselected Activity') title,
-               COALESCE(p.name, l.tag, 'Untagged') tag, SUM(l.duration_seconds) duration,
-               COALESCE(t.estimated_pomos, MAX(l.estimated_pomos), 1) estimated_pomos,
-               AVG(l.snapshot_focus_duration) avg_snapshot_duration,
-               DATE(MAX(l.timestamp), '+' || l.timezone_offset || ' minutes') last_active
+        SELECT COALESCE(MAX(t.title), MAX(l.task_title), 'Unselected Activity') AS title,
+               COALESCE(MAX(p.name), MAX(t.tag), MAX(l.tag), 'Untagged') AS tag,
+               SUM(l.duration_seconds) AS duration,
+               COALESCE(MAX(t.estimated_pomos), MAX(l.estimated_pomos), 1) AS estimated_pomos,
+               AVG(l.snapshot_focus_duration) AS avg_snapshot_duration,
+               MAX(DATE(l.timestamp, printf('%+d minutes', l.timezone_offset))) AS last_active
         FROM session_logs l
         LEFT JOIN tasks t ON l.task_id = t.id
         LEFT JOIN projects p ON l.project_id = p.id
-        GROUP BY title, tag ORDER BY MAX(l.timestamp) DESC
+        GROUP BY COALESCE(l.task_id, ''),
+                 CASE WHEN l.task_id IS NULL
+                      THEN COALESCE(l.task_title, 'Unselected Activity')
+                      ELSE '' END,
+                 CASE WHEN l.task_id IS NULL
+                      THEN COALESCE(p.name, l.tag, 'Untagged')
+                      ELSE '' END
+        ORDER BY MAX(l.timestamp) DESC
         """)
-    return rows.map {
-        [
-            "title": $0["title"] as String,
-            "tag": $0["tag"] as String,
-            "duration": $0["duration"] as Int,
-            "estimatedPomos": $0["estimated_pomos"] as Int,
-            "avgSnapshotDuration": $0["avg_snapshot_duration"] as Double,
-            "date": $0["last_active"] as String
+    return rows.compactMap { row -> [String: Any]? in
+        guard let title = row["title"] as String?,
+              let tag = row["tag"] as String?,
+              let duration = row["duration"] as Int?,
+              let estimatedPomos = row["estimated_pomos"] as Int?,
+              let avgSnapshotDuration = row["avg_snapshot_duration"] as Double?,
+              let date = row["last_active"] as String? else {
+            return nil
+        }
+        return [
+            "title": title,
+            "tag": tag,
+            "duration": duration,
+            "estimatedPomos": estimatedPomos,
+            "avgSnapshotDuration": avgSnapshotDuration,
+            "date": date
         ]
     }
 }
@@ -559,7 +858,10 @@ private func calculateStreak(_ dates: [String]) -> Int {
     return streak
 }
 
-private func iso8601(_ date: Date) -> String { ISO8601DateFormatter().string(from: date) }
+// ISO8601DateFormatter is thread-safe; reuse one instead of allocating per row.
+nonisolated(unsafe) private let iso8601Formatter = ISO8601DateFormatter()
+
+private func iso8601(_ date: Date) -> String { iso8601Formatter.string(from: date) }
 
 private func validation(_ message: String) -> IPCStructuredError {
     IPCStructuredError(code: "validation_error", message: message)

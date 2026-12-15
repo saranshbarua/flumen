@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Cache SwiftPM packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            macos/Pomodoro/.build
+          key: spm-${{ runner.os }}-${{ hashFiles('macos/Pomodoro/Package.swift') }}
+          restore-keys: |
+            spm-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run frontend tests
+        run: npm test -- --run
+
+      - name: Build frontend
+        run: npm run build
+
+      # Flumen SPM target copies Sources/dist; that folder is gitignored and only
+      # needed so the package graph can build. Native unit tests use FlumenCore/IPC.
+      - name: Ensure SPM web resource stub
+        run: |
+          mkdir -p macos/Pomodoro/Sources/dist
+          if [ ! -f macos/Pomodoro/Sources/dist/index.html ]; then
+            printf '%s\n' '<!doctype html><html><body>Flumen</body></html>' \
+              > macos/Pomodoro/Sources/dist/index.html
+          fi
+
+      - name: Run native tests
+        run: swift test --package-path macos/Pomodoro
+
+      - name: Build universal app (ad-hoc signed)
+        env:
+          FLUMEN_SIGNING_IDENTITY: '-'
+        run: |
+          chmod +x build_app.sh
+          ./build_app.sh
+
+      - name: Verify universal signed bundle and MCP helper
+        run: |
+          set -euo pipefail
+          test -x Flumen.app/Contents/MacOS/Flumen
+          test -x Flumen.app/Contents/Helpers/flumen-mcp
+          lipo Flumen.app/Contents/MacOS/Flumen -verify_arch arm64 x86_64
+          lipo Flumen.app/Contents/Helpers/flumen-mcp -verify_arch arm64 x86_64
+          codesign --verify --deep --strict --verbose=2 Flumen.app
+          /usr/bin/file Flumen.app/Contents/MacOS/Flumen
+          /usr/bin/file Flumen.app/Contents/Helpers/flumen-mcp
+          npm run test:mcp

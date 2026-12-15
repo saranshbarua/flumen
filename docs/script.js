@@ -1,95 +1,863 @@
-document.addEventListener('DOMContentLoaded', () => {
-    // Scroll Fade-in Animation using Intersection Observer
-    const observerOptions = {
-        threshold: 0.1,
-        rootMargin: '0px 0px -50px 0px'
-    };
-
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) {
-                entry.target.classList.add('visible');
-                // Once visible, no need to observe anymore
-                observer.unobserve(entry.target);
-            }
-        });
-    }, observerOptions);
-
-    const fadeElements = document.querySelectorAll('.fade-in');
-    fadeElements.forEach(el => observer.observe(el));
-
-    // Smooth Scroll for Nav Links and in-page anchors
-    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-        anchor.addEventListener('click', function (e) {
-            const href = this.getAttribute('href');
-            if (href === '#') return;
-            e.preventDefault();
-            
-            const target = document.querySelector(href);
-            if (target) {
-                const headerOffset = 80; // Match --nav-height
-                const elementPosition = target.getBoundingClientRect().top;
-                const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
-
-                window.scrollTo({
-                    top: offsetPosition,
-                    behavior: 'smooth'
+(() => {
+    'use strict';
+    const $ = selector => document.querySelector(selector);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const intro = $('#prelude');
+    // Letters rise through a mask. The headline stays one name for assistive tech.
+    if (!reduced.matches) {
+        const headline = $('#headline');
+        headline?.setAttribute('aria-label', headline.textContent.replace(/\s+/g, ' ').trim());
+        headline?.querySelectorAll('span').forEach(line => {
+            const words = line.textContent.trim().split(' ');
+            line.replaceChildren();
+            line.classList.add('line');
+            let index = 0;
+            words.forEach((word, position) => {
+                if (position) line.append(document.createTextNode(' '));
+                const group = document.createElement('span');
+                group.className = 'word';
+                [...word].forEach(glyph => {
+                    const char = document.createElement('span');
+                    char.className = 'char';
+                    char.setAttribute('aria-hidden', 'true');
+                    char.style.setProperty('--i', index++);
+                    char.textContent = glyph;
+                    group.append(char);
                 });
+                line.append(group);
+            });
+        });
+        // The same masked roll as a word, played one letter at a time.
+        // Short labels use the headline's 26ms step. Longer ones tighten so the last letter still starts within 160ms.
+        if (matchMedia('(hover: hover)').matches) {
+            document.querySelectorAll('nav a, .revisit, .social a, .link').forEach(el => {
+                const textNode = [...el.childNodes].find(n => n.nodeType === 3 && n.textContent.trim());
+                if (!textNode) return;
+                const label = textNode.textContent.trim();
+                const glyphs = [...label];
+                const step = glyphs.length > 1 ? Math.min(26, 160 / (glyphs.length - 1)) : 0;
+                const slots = document.createElement('span');
+                slots.className = 'slots';
+                slots.style.setProperty('--step', step);
+                slots.setAttribute('aria-hidden', 'true');
+                glyphs.forEach((glyph, index) => {
+                    const slot = document.createElement('span');
+                    slot.className = 'slot';
+                    slot.style.setProperty('--i', index);
+                    const text = glyph === ' ' ? '\u00a0' : glyph;
+                    const rest = document.createElement('span');
+                    const incoming = document.createElement('span');
+                    rest.textContent = text;
+                    incoming.textContent = text;
+                    slot.append(rest, incoming);
+                    slots.append(slot);
+                });
+                if (!el.hasAttribute('aria-label')) el.setAttribute('aria-label', label);
+                el.replaceChild(slots, textNode);
+            });
+        }
+    }
+    const cinema = $('#cinema');
+    const install = $('#download-modal');
+    const stillness = $('#stillness');
+    const track = (name, params = {}) => window.gtag?.('event', name, { transport_type: 'beacon', ...params });
+    // Keep touch and keyboard scrolling native. Don't intercept wheel events in dialogs.
+    let scroll;
+    function setMotion() {
+        scroll?.destroy();
+        scroll = !reduced.matches && window.Lenis ? new Lenis({
+            autoRaf: true, lerp: .115,
+            prevent: node => node instanceof HTMLDialogElement
+        }) : null;
+    }
+    setMotion();
+    reduced.addEventListener('change', setMotion);
+    document.querySelectorAll('a[href^="#"]').forEach(link => {
+        link.addEventListener('click', event => {
+            if (!scroll || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            const target = $(link.hash);
+            if (location.hash !== link.hash) history.pushState(null, '', link.hash);
+            scroll.scrollTo(target, { onComplete() {
+                target.tabIndex = -1;
+                target.focus({ preventScroll: true });
+            } });
+        });
+    });
+
+    // Only animate content approaching from below. Direct links and focus remain usable.
+    if ('IntersectionObserver' in window && !reduced.matches) {
+        const reveal = new IntersectionObserver(entries => {
+            for (const { target, isIntersecting } of entries) {
+                if (!isIntersecting) continue;
+                target.classList.remove('waiting');
+                reveal.unobserve(target);
             }
+        }, { rootMargin: '0px 0px -4%' });
+        document.querySelectorAll('#philosophy > h2, #philosophy .philosophy-copy > *, .reel > *, .still > *, .split > h2, details, #setup h2, #setup li, .byline, blockquote, .support, .closing > *').forEach(node => {
+            if (node.getBoundingClientRect().top < innerHeight) return;
+            node.classList.add('reveal', 'waiting');
+            reveal.observe(node);
         });
+    }
+
+    // Original, short sounds. No samples, background loop or audio before a gesture.
+    let audio, voice, enabled = true;
+    try { enabled = localStorage.getItem('flumen.sound') !== 'off'; } catch { /* Optional. */ }
+    const switches = document.querySelectorAll('[data-sound]');
+    function quiet() {
+        if (voice) voice.gain.setTargetAtTime(0, audio.currentTime, .015);
+    }
+    function prepareAudio(name) {
+        if (!enabled || !window.AudioContext || document.hidden) return;
+        if (name === 'message' && audio?.state !== 'running') return;
+        try { audio ??= new AudioContext(); } catch { return; }
+        if (audio.state === 'suspended' && name !== 'message') audio.resume().catch(() => {});
+        return true;
+    }
+    function cue(name) {
+        if (!prepareAudio(name)) return;
+        quiet();
+        const now = audio.currentTime;
+        voice = audio.createGain();
+        voice.connect(audio.destination);
+        function note(hz, gain, attack, decay, delay = 0) {
+            const tone = audio.createOscillator();
+            const envelope = audio.createGain();
+            const start = now + delay;
+            tone.frequency.value = hz;
+            envelope.gain.setValueAtTime(0, start);
+            envelope.gain.linearRampToValueAtTime(gain, start + attack);
+            envelope.gain.exponentialRampToValueAtTime(.00001, start + attack + decay);
+            tone.connect(envelope).connect(voice);
+            tone.start(start);
+            tone.stop(start + attack + decay);
+        }
+        if (name === 'open') {
+            // A soft fifth opens into air, resolving just as the light fills the screen.
+            note(196, .038, .32, .93);
+            note(293.66, .033, .49, .79);
+            note(587.33, .012, .32, .56, .34);
+            const breath = audio.createBufferSource();
+            const length = Math.floor(audio.sampleRate * 1.2);
+            breath.buffer = audio.createBuffer(1, length, audio.sampleRate);
+            const samples = breath.buffer.getChannelData(0);
+            for (let i = 0; i < length; i++) {
+                samples[i] = (Math.random() - .5) * .14 * Math.sin(Math.PI * i / length) ** 3;
+            }
+            const filter = audio.createBiquadFilter();
+            filter.frequency.setValueAtTime(240, now);
+            filter.frequency.exponentialRampToValueAtTime(2900, now + .96);
+            breath.connect(filter).connect(voice);
+            breath.start();
+        } else if (name === 'message') {
+            note(587.33, .036, .006, .19);
+            note(880, .027, .009, .28, .066);
+        } else {
+            note(392, .042, .002, .068);
+            note(1176, .011, .001, .045);
+        }
+    }
+    function updateSwitches() {
+        for (const control of switches) {
+            control.hidden = !window.AudioContext;
+            control.setAttribute('aria-pressed', enabled);
+            control.querySelector('span').textContent = enabled ? 'on' : 'off';
+        }
+    }
+    updateSwitches();
+    for (const control of switches) control.addEventListener('click', () => {
+        enabled = !enabled;
+        try { localStorage.setItem('flumen.sound', enabled ? 'on' : 'off'); } catch { /* Optional. */ }
+        updateSwitches();
+        if (!enabled) quiet();
     });
 
-    // Download modal: show setup guide first, then download on button click
-    const downloadUrl = 'https://github.com/saranshbarua/flumen/releases/latest/download/Flumen_macOS_Universal.zip';
-    const downloadLinks = document.querySelectorAll('a[href*="releases/latest"]');
-    const modal = document.getElementById('download-modal');
-    const modalDownloadBtn = document.getElementById('modal-download-btn');
-    const closeTriggers = document.querySelectorAll('[data-close-modal]');
-
-    function openModal() {
-        modal.classList.add('is-open');
-        modal.setAttribute('aria-hidden', 'false');
-        document.body.style.overflow = 'hidden';
+    // Carry campaigns all the way to the ZIP without overwriting the badge's own UTMs.
+    const campaign = [...new URLSearchParams(location.search)].filter(([key]) => /^utm_/i.test(key));
+    for (const link of document.querySelectorAll('a[href^="https:"]')) {
+        if (campaign.length && !link.classList.contains('hunt')) {
+            const url = new URL(link.href);
+            for (const [key, value] of campaign) url.searchParams.append(key, value);
+            link.href = url.href;
+        }
+        if (link.dataset.event) link.addEventListener('click', () => track(link.dataset.event));
     }
-
-    function closeModal() {
-        modal.classList.remove('is-open');
-        modal.setAttribute('aria-hidden', 'true');
-        document.body.style.overflow = '';
+    function show(dialog) {
+        scroll?.stop();
+        dialog.showModal();
+        dialog.scrollTop = 0;
+        dialog.addEventListener('close', () => scroll?.start(), { once: true });
     }
-
-    function triggerDownload() {
-        const a = document.createElement('a');
-        a.href = downloadUrl;
-        a.download = 'Flumen_macOS_Universal.zip';
-        a.rel = 'noopener noreferrer';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
+    for (const button of document.querySelectorAll('[data-close]')) {
+        button.addEventListener('click', () => button.closest('dialog').close());
     }
-
-    // Open modal when any download link is clicked
-    downloadLinks.forEach((link) => {
-        link.addEventListener('click', (e) => {
-            e.preventDefault();
-            openModal();
+    let downloadSource = 'unknown';
+    for (const link of document.querySelectorAll('[data-download]')) {
+        link.addEventListener('click', event => {
+            const placement = /^(header|hero|guide|closing)$/.test(link.dataset.download)
+                ? link.dataset.download
+                : 'other';
+            downloadSource = placement;
+            track(`download_${placement}_clicked`, { placement });
+            if (!install.showModal) {
+                track(`download_${placement}_confirmed`, { placement });
+                return;
+            }
+            event.preventDefault();
+            show(install);
         });
+    }
+    $('#modal-download-btn').addEventListener('click', () => {
+        track(`download_${downloadSource}_confirmed`, { placement: downloadSource });
+        install.close();
+    });
+    install.addEventListener('click', event => {
+        if (event.target !== install) return;
+        const rect = install.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right ||
+            event.clientY < rect.top || event.clientY > rect.bottom) install.close();
     });
 
-    // Trigger download when the modal button is clicked
-    modalDownloadBtn.addEventListener('click', () => {
-        triggerDownload();
-        closeModal();
+    // The canvas moves from the notification stack to the hero before the copy enters.
+    const stack = $('.stack');
+    const hold = $('#hold');
+    const field = window.createHalftone?.(intro, $('.hero'), reduced);
+    const messages = [
+        ['messages', 'Alex', 'Quick question?'],
+        ['mail', 'Mail', 'Re: Re: Following up'],
+        ['calendar', 'Calendar', 'Sync in 5m'],
+        ['messages', 'Sam', 'Got a minute?'],
+        ['screen', 'Screen Time', 'Your screen time is up 23% this week'],
+        ['messages', 'Alex', '14 unread messages'],
+        ['mail', 'Mail', 'Just checking in on my check-in'],
+        ['messages', 'Sam', 'Did you see my last message?'],
+        ['calendar', 'Calendar', 'Starting now: Pre-sync sync'],
+        ['messages', 'Alex', 'Can we hop on a call?'],
+        ['news', 'News', '7 things you need to read right now'],
+        ['mail', 'Mail', '26 new messages']
+    ];
+    const ring = hold.querySelector('circle');
+    const holdDuration = 1200;
+    const maxRows = 7;
+    const layers = 2;
+    const lip = 6;
+    let cursor, feed, input, started, frame, leaving;
+    function arrange(animate = false) {
+        // Commit the incoming row one step above the first, so both move together.
+        stack.classList.toggle('instant', animate !== true);
+        const { top, left, height } = stack.getBoundingClientRect();
+        const prompt = hold.getBoundingClientRect();
+        const limit = left < prompt.right + 24 ? prompt.top : $('.skip').getBoundingClientRect().top;
+        const visible = Math.max(0, Math.min(maxRows, Math.floor((limit - top - layers * lip - 8) / height)));
+        const rows = [...stack.children].reverse();
+        rows.forEach((row, age) => {
+            const depth = Math.max(0, age - visible + 1);
+            row.hidden = !visible || depth > layers;
+            row.classList.toggle('tucked', depth > 0);
+            const y = Math.min(age, visible - 1) * height + depth * lip;
+            row.style.transform = `translateY(${y}px) scaleX(${1 - depth * .05})`;
+            row.querySelector('small').textContent = age ? `${Math.ceil(age / 2)}m ago` : 'now';
+        });
+    }
+    function push() {
+        const [icon, title, message] = messages[cursor++ % messages.length];
+        const row = document.createElement('div');
+        row.className = 'notice';
+        row.innerHTML = `<svg><use href="./assets/notifications.svg#${icon}"/></svg>
+            <div><b>${title}<small></small></b>${message}</div>`;
+        stack.append(row);
+        if (stack.children.length > maxRows + layers) stack.firstElementChild.remove();
+    }
+    function next() {
+        if (input == null && !leaving && !document.hidden && !reduced.matches) {
+            push();
+            arrange(true);
+            cue('message');
+        }
+        feed = setTimeout(next, Math.max(1350, 2450 - cursor * 106));
+    }
+    function prelude() {
+        cursor = 0;
+        leaving = false;
+        hold.classList.remove('keyboard');
+        show(intro);
+        for (let i = 0; i < (reduced.matches ? maxRows : 4); i++) push();
+        arrange();
+        addEventListener('resize', arrange);
+        feed = setTimeout(next, 950);
+    }
+    async function finish(skipped) {
+        if (leaving) return;
+        leaving = true;
+        cancelAnimationFrame(frame);
+        input = null;
+        clearTimeout(feed);
+        removeEventListener('resize', arrange);
+        try { sessionStorage.setItem('flumen.intro', 'seen'); } catch { /* Optional. */ }
+        track(skipped ? 'prelude_skipped' : 'prelude_completed');
+        function enter() {
+            intro.close();
+            intro.classList.remove('holding', 'fading', 'assembled');
+            ring.style.strokeDashoffset = 1;
+            stack.replaceChildren();
+        }
+        if (skipped) {
+            quiet();
+            field?.reveal();
+            if (reduced.matches || !intro.animate) return enter();
+            intro.animate([{ opacity: 1 }, { opacity: 0 }], {
+                duration: 340, easing: 'cubic-bezier(.25,.65,.25,1)'
+            }).onfinish = enter;
+            return;
+        }
+
+        ring.style.strokeDashoffset = 0;
+        // Give the complete circle a painted frame before fading the controls.
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        intro.classList.add('fading');
+        if (!reduced.matches) {
+            const fade = hold.getAnimations?.().find(animation => animation.transitionProperty === 'opacity');
+            if (fade) await Promise.allSettled([fade.finished]);
+            else await new Promise(resolve => setTimeout(resolve, 420));
+        }
+        cue('open');
+        function reveal() {
+            field?.reveal();
+            enter();
+        }
+        if (reduced.matches || !field?.dissolve) return reveal();
+        field.dissolve(reveal);
+    }
+    function progress() {
+        const elapsed = performance.now() - started;
+        if (elapsed >= holdDuration) return finish(false);
+        ring.style.strokeDashoffset = 1 - elapsed / holdDuration;
+        frame = requestAnimationFrame(progress);
+    }
+    function begin(source) {
+        if (input != null || leaving) return;
+        ring.getAnimations().forEach(animation => animation.cancel());
+        input = source;
+        started = performance.now();
+        intro.classList.add('holding');
+        frame = requestAnimationFrame(progress);
+        prepareAudio('open');
+    }
+    function release(source) {
+        if (input !== source) return;
+        if (performance.now() - started >= holdDuration) finish(false);
+        else cancel();
+    }
+    function cancel() {
+        if (input == null) return;
+        cancelAnimationFrame(frame);
+        input = null;
+        const from = Number(ring.style.strokeDashoffset);
+        if (!reduced.matches && from < 1) {
+            ring.animate([{ strokeDashoffset: from }, { strokeDashoffset: 1 }], {
+                duration: 220, easing: 'cubic-bezier(.23,.77,.21,1)', fill: 'forwards'
+            }).onfinish = () => { ring.style.strokeDashoffset = 1; };
+        } else ring.style.strokeDashoffset = 1;
+        intro.classList.remove('holding');
+    }
+    hold.addEventListener('pointerdown', event => {
+        if (event.button || !event.isPrimary || leaving || input != null) return;
+        hold.setPointerCapture?.(event.pointerId);
+        begin(event.pointerId);
+    });
+    addEventListener('pointerup', event => release(event.pointerId));
+    for (const type of ['pointercancel', 'lostpointercapture']) {
+        hold.addEventListener(type, event => {
+            if (input === event.pointerId) cancel();
+        });
+    }
+    hold.addEventListener('contextmenu', event => event.preventDefault());
+    hold.addEventListener('keydown', event => {
+        if (event.key !== ' ' && event.key !== 'Enter') return;
+        event.preventDefault();
+        if (!event.repeat) begin(event.key);
+    });
+    hold.addEventListener('keyup', event => {
+        release(event.key);
+    });
+    hold.addEventListener('blur', cancel);
+    addEventListener('blur', cancel);
+    addEventListener('pagehide', cancel);
+    intro.addEventListener('keydown', () => hold.classList.add('keyboard'));
+    intro.addEventListener('cancel', event => {
+        event.preventDefault();
+        finish(true);
+    });
+    $('.skip').addEventListener('click', () => finish(true));
+    $('.revisit').addEventListener('click', () => {
+        scrollTo({ top: 0, behavior: 'instant' });
+        $('.brand').focus({ preventScroll: true });
+        prelude();
+    });
+    if (document.documentElement.classList.contains('introducing') && intro.showModal) prelude();
+    document.documentElement.classList.remove('introducing');
+
+    // Play the supplied film on demand. Keep the controls outside its frame.
+    const video = cinema.querySelector('video');
+    const seek = cinema.querySelector('input');
+    const playback = $('.playback');
+    const sound = $('.sound');
+    const fullscreen = $('.fullscreen');
+    const projection = $('.projection');
+    const status = cinema.querySelector('[role=status]');
+    async function play() {
+        try {
+            await video.play();
+        } catch (error) {
+            if (error.name === 'NotAllowedError' && !video.muted && cinema.open) {
+                mute(true);
+                return play();
+            }
+            if (error.name !== 'AbortError') status.textContent = 'Unable to play this film.';
+        }
+    }
+    function togglePlayback() {
+        if (video.paused) play();
+        else video.pause();
+    }
+    function mute(muted) {
+        video.muted = muted;
+        sound.textContent = muted ? 'Unmute' : 'Mute';
+    }
+    const screen = $('#film');
+    let opening = false;
+    let expandTimer = 0;
+    let playTimer = 0;
+    let onGrow;
+    function clearFilmTimers() {
+        clearTimeout(expandTimer);
+        clearTimeout(playTimer);
+        expandTimer = playTimer = 0;
+    }
+    function detachGrow() {
+        if (!onGrow) return;
+        screen.removeEventListener('transitionend', onGrow);
+        onGrow = null;
+    }
+    function restoreScreen() {
+        opening = false;
+        clearFilmTimers();
+        detachGrow();
+        screen.classList.remove('lifted');
+        screen.removeAttribute('style');
+        screen.parentElement.style.minHeight = '';
+        document.documentElement.classList.remove('holding-film');
+        removeEventListener('keydown', cancelOpening);
+    }
+    function cancelOpening(event) {
+        if (event.key !== 'Escape' || cinema.open || !opening) return;
+        event.preventDefault();
+        restoreScreen();
+        scroll?.start();
+    }
+    function beginFilm() {
+        if (!opening) return;
+        cinema.classList.add('ready');
+        show(cinema);
+        mute(!enabled);
+        play();
+        restoreScreen();
+    }
+    function armPlayback() {
+        playTimer = setTimeout(beginFilm, 1000);
+    }
+    function openFilm() {
+        if (opening || cinema.open) return;
+        opening = true;
+        quiet();
+        if (video.preload === 'none') video.preload = 'auto';
+        scroll?.stop();
+        document.documentElement.classList.add('holding-film');
+        addEventListener('keydown', cancelOpening);
+        const rect = screen.getBoundingClientRect();
+        const radius = getComputedStyle(screen).borderRadius;
+        screen.parentElement.style.minHeight = `${screen.parentElement.getBoundingClientRect().height}px`;
+        Object.assign(screen.style, {
+            position: 'fixed',
+            zIndex: '8',
+            top: `${rect.top}px`,
+            left: `${rect.left}px`,
+            width: `${rect.width}px`,
+            height: `${rect.height}px`,
+            margin: '0',
+            minHeight: '0',
+            maxHeight: 'none',
+            aspectRatio: 'auto',
+            borderRadius: radius
+        });
+        if (reduced.matches) {
+            Object.assign(screen.style, {
+                top: '0px', left: '0px', width: '100%', height: '100%', borderRadius: '0px'
+            });
+            armPlayback();
+            return;
+        }
+        screen.classList.add('lifted');
+        screen.offsetWidth;
+        onGrow = event => {
+            if (event.target !== screen || event.propertyName !== 'height') return;
+            detachGrow();
+            armPlayback();
+        };
+        screen.addEventListener('transitionend', onGrow);
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            if (!opening) return;
+            Object.assign(screen.style, {
+                top: '0px',
+                left: '0px',
+                width: `${innerWidth}px`,
+                height: `${innerHeight}px`,
+                borderRadius: '0px'
+            });
+        }));
+        expandTimer = setTimeout(() => {
+            if (!opening || playTimer) return;
+            detachGrow();
+            armPlayback();
+        }, 1100);
+    }
+    screen.addEventListener('click', event => {
+        if (!cinema.showModal || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        openFilm();
+    });
+    cinema.addEventListener('close', () => {
+        cinema.classList.remove('ready');
+        video.pause();
+        video.currentTime = 0;
+        seek.value = 0;
+        if (document.fullscreenElement === projection) document.exitFullscreen().catch(() => {});
+    });
+    sound.addEventListener('click', () => mute(!video.muted));
+    fullscreen.hidden = !document.fullscreenEnabled;
+    fullscreen.addEventListener('click', async () => {
+        try {
+            if (document.fullscreenElement === projection) await document.exitFullscreen();
+            else await projection.requestFullscreen();
+        } catch { fullscreen.hidden = true; }
+    });
+    playback.addEventListener('click', togglePlayback);
+    video.addEventListener('click', togglePlayback);
+    video.addEventListener('play', () => {
+        playback.textContent = 'Pause';
+        status.textContent = '';
+    });
+    video.addEventListener('pause', () => { playback.textContent = 'Play'; });
+    video.addEventListener('ended', () => { playback.textContent = 'Replay'; });
+    video.addEventListener('timeupdate', () => {
+        if (video.duration) seek.value = video.currentTime / video.duration * 100;
+    });
+    seek.addEventListener('input', () => {
+        if (video.duration) video.currentTime = seek.value / 100 * video.duration;
     });
 
-    closeTriggers.forEach((el) => {
-        el.addEventListener('click', closeModal);
+    // Only visible, uninterrupted time counts.
+    const testText = stillness.querySelector('.still-cue');
+    const stillResult = stillness.querySelector('.still-result');
+    const stillGrain = $('#still-grain');
+    const stillDownload = stillness.querySelector('.still-download');
+    const stillLabel = [...(stillDownload?.childNodes || [])].find(node => node.nodeType === 3 && node.textContent.trim());
+    if (stillDownload && stillLabel) {
+        const label = stillLabel.textContent.trim();
+        stillDownload.setAttribute('aria-label', label);
+        const line = document.createElement('span');
+        line.className = 'still-label';
+        [...label].forEach((glyph, index) => {
+            const char = document.createElement('span');
+            char.className = 'char';
+            char.style.setProperty('--i', index);
+            char.textContent = glyph === ' ' ? '\u00a0' : glyph;
+            line.append(char);
+        });
+        stillLabel.replaceWith(line);
+    }
+    let testTimeout, dissolveFrame = 0, dissolveTimer = 0, dissolveToken = 0;
+    function clearGrain() {
+        dissolveToken++;
+        cancelAnimationFrame(dissolveFrame);
+        clearTimeout(dissolveTimer);
+        dissolveFrame = 0;
+        stillness.classList.remove('shed');
+        if (!stillGrain) return;
+        stillGrain.getAnimations().forEach(animation => animation.cancel());
+        stillGrain.style.opacity = '';
+        const context = stillGrain.getContext('2d');
+        if (!context) return;
+        context.setTransform(1, 0, 0, 1, 0, 0);
+        context.clearRect(0, 0, stillGrain.width, stillGrain.height);
+    }
+    function showDownload() {
+        if (!stillDownload) return;
+        stillDownload.hidden = false;
+        stillDownload.tabIndex = 0;
+        stillDownload.removeAttribute('aria-hidden');
+        requestAnimationFrame(() => stillDownload.classList.add('show'));
+    }
+    function revealLabel() {
+        stillDownload?.classList.add('letters');
+    }
+    // Same square erosion as the notification banners: bites eat the word on a
+    // diagonal, and the squares arc across the screen into the download button.
+    function dissolveStill() {
+        const word = stillness.querySelector('.composition');
+        const letters = [...word.children];
+        const context = stillGrain?.getContext('2d');
+        const width = stillness.clientWidth, height = stillness.clientHeight;
+        if (!context || !width || !height || !letters.length || !stillDownload) {
+            stillness.classList.add('shed');
+            showDownload();
+            revealLabel();
+            return;
+        }
+        const ratio = Math.min(devicePixelRatio || 1, 2);
+        stillGrain.width = Math.round(width * ratio);
+        stillGrain.height = Math.round(height * ratio);
+        context.setTransform(ratio, 0, 0, ratio, 0, 0);
+        stillGrain.style.opacity = '1';
+        stillDownload.hidden = false;
+        stillDownload.tabIndex = -1;
+        stillDownload.setAttribute('aria-hidden', 'true');
+        const root = stillness.getBoundingClientRect();
+        const button = stillDownload.getBoundingClientRect();
+        const span = Math.min(width, height);
+        const pitch = width < 720
+            ? Math.max(5, span / 72)
+            : Math.max(3.5, Math.min(span / 210, Math.sqrt(width * height / 100000)));
+        const plate = document.createElement('canvas');
+        plate.width = stillGrain.width;
+        plate.height = stillGrain.height;
+        const ink = plate.getContext('2d', { willReadFrequently: true });
+        if (!ink || button.width < 8) {
+            stillGrain.style.opacity = '';
+            stillness.classList.add('shed');
+            showDownload();
+            revealLabel();
+            return;
+        }
+        ink.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ink.textAlign = 'center';
+        ink.textBaseline = 'middle';
+        let minX = width, minY = height, maxX = 0, maxY = 0;
+        for (const letter of letters) {
+            const style = getComputedStyle(letter);
+            const box = letter.getBoundingClientRect();
+            const left = box.left - root.left, top = box.top - root.top;
+            minX = Math.min(minX, left);
+            minY = Math.min(minY, top);
+            maxX = Math.max(maxX, left + box.width);
+            maxY = Math.max(maxY, top + box.height);
+            ink.font = style.font;
+            ink.fillStyle = style.color;
+            ink.fillText(letter.textContent, left + box.width / 2, top + box.height / 2);
+        }
+        const pixels = ink.getImageData(0, 0, plate.width, plate.height).data;
+        const hit = (x, y) => {
+            const px = Math.round(x * ratio), py = Math.round(y * ratio);
+            const reach = Math.max(1, Math.round(pitch * ratio * .34));
+            for (let oy = -reach; oy <= reach; oy += reach) {
+                for (let ox = -reach; ox <= reach; ox += reach) {
+                    const sx = Math.min(plate.width - 1, Math.max(0, px + ox));
+                    const sy = Math.min(plate.height - 1, Math.max(0, py + oy));
+                    if (pixels[(sy * plate.width + sx) * 4 + 3] > 110) return [sx, sy];
+                }
+            }
+            return null;
+        };
+        let seed = 37;
+        const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+        const erosionTime = 1080;
+        const tiles = Array.from({ length: 240 }, () => []);
+        const cells = [];
+        const x0 = Math.max(0, minX - pitch), y0 = Math.max(0, minY - pitch);
+        const x1 = Math.min(width, maxX + pitch), y1 = Math.min(height, maxY + pitch);
+        for (let y = y0; y < y1; y += pitch) {
+            for (let x = x0; x < x1; x += pitch) {
+                const sample = hit(x + pitch * .5, y + pitch * .5);
+                if (!sample) continue;
+                const i = (sample[1] * plate.width + sample[0]) * 4;
+                const edge = .55 * ((x - x0) / (x1 - x0 || 1)) + .45 * (1 - (y - y0) / (y1 - y0 || 1));
+                const band = Math.floor(239 * (.73 * edge + .27 * random()));
+                const cell = { x, y, band, r: pixels[i], g: pixels[i + 1], b: pixels[i + 2] };
+                cells.push(cell);
+                tiles[band].push(cell);
+            }
+        }
+        ink.clearRect(0, 0, width, height);
+        const bx = button.left - root.left, by = button.top - root.top;
+        ink.beginPath();
+        ink.roundRect(bx, by, button.width, button.height, button.height / 2);
+        ink.fill();
+        const stamp = ink.getImageData(0, 0, plate.width, plate.height).data;
+        const mote = 1.8;
+        const step = 2.5;
+        const targets = [];
+        for (let y = by; y < by + button.height; y += step) {
+            for (let x = bx; x < bx + button.width; x += step) {
+                const px = Math.min(plate.width - 1, Math.max(0, Math.round((x + step * .5) * ratio)));
+                const py = Math.min(plate.height - 1, Math.max(0, Math.round((y + step * .5) * ratio)));
+                if (stamp[(py * plate.width + px) * 4 + 3] > 140) targets.push(x + step * .5, y + step * .5);
+            }
+        }
+        if (cells.length < 4 || targets.length < 4) {
+            stillGrain.style.opacity = '';
+            stillness.classList.add('shed');
+            showDownload();
+            revealLabel();
+            return;
+        }
+        const sources = cells.slice().sort((a, b) => a.x - b.x || a.y - b.y);
+        const landing = [];
+        for (let n = 0; n < targets.length; n += 2) landing.push({ x: targets[n], y: targets[n + 1] });
+        landing.sort((a, b) => a.x - b.x || a.y - b.y);
+        const clamp = value => Math.min(1, Math.max(0, value));
+        const smooth = value => { value = clamp(value); return value * value * (3 - 2 * value); };
+        const dots = landing.map((point, index) => {
+            const source = sources[Math.floor((index + .5) * sources.length / landing.length)];
+            return {
+                sx: source.x + pitch * .5,
+                sy: source.y + pitch * .5,
+                x: point.x,
+                y: point.y,
+                birth: (source.band + 1) / tiles.length * erosionTime,
+                travel: Math.max(420, 640 + 220 * random()),
+                gust: (random() - .5) * Math.min(220, width * .3),
+                size: mote,
+                alpha: .78 + .22 * random(),
+                r: source.r, g: source.g, b: source.b
+            };
+        });
+        const cover = document.createElement('canvas');
+        cover.width = stillGrain.width;
+        cover.height = stillGrain.height;
+        const bite = cover.getContext('2d');
+        bite.setTransform(ratio, 0, 0, ratio, 0, 0);
+        const paper = getComputedStyle(stillness).backgroundColor || '#f8f7f3';
+        let covered = 0;
+        const token = ++dissolveToken;
+        const started = performance.now();
+        const frame = now => {
+            if (token !== dissolveToken) return;
+            const position = now - started;
+            const next = Math.min(tiles.length, Math.floor(position / erosionTime * tiles.length));
+            if (covered < next) {
+                bite.fillStyle = paper;
+                while (covered < next) {
+                    for (const cell of tiles[covered++]) bite.fillRect(cell.x - .5, cell.y - .5, pitch + 1, pitch + 1);
+                }
+            }
+            context.clearRect(0, 0, width, height);
+            if (position < erosionTime) context.drawImage(cover, 0, 0, width, height);
+            else if (!stillness.classList.contains('shed')) {
+                stillness.classList.add('shed');
+                stillResult?.removeAttribute('aria-hidden');
+            }
+            for (const d of dots) {
+                if (position < d.birth) continue;
+                const t = smooth((position - d.birth) / d.travel);
+                const arc = 4 * t * (1 - t);
+                const x = d.sx + (d.x - d.sx) * t + arc * (d.gust - width * .065);
+                const y = d.sy + (d.y - d.sy) * t + arc * (d.gust * .6 + height * .05);
+                const inkMix = t * t;
+                context.globalAlpha = d.alpha;
+                context.fillStyle = `rgb(${d.r + (9 - d.r) * inkMix | 0},${d.g + (10 - d.g) * inkMix | 0},${d.b + (12 - d.b) * inkMix | 0})`;
+                context.fillRect(x - d.size / 2, y - d.size / 2, d.size, d.size);
+            }
+            context.globalAlpha = 1;
+            if (dots.some(d => position < d.birth + d.travel) && position < 3200) {
+                dissolveFrame = requestAnimationFrame(frame);
+                return;
+            }
+            const solidStarted = performance.now();
+            const solidMs = 800;
+            showDownload();
+            const solid = now => {
+                if (token !== dissolveToken) return;
+                const u = smooth((now - solidStarted) / solidMs);
+                context.clearRect(0, 0, width, height);
+                context.fillStyle = '#090a0c';
+                for (const d of dots) {
+                    context.globalAlpha = d.alpha * (1 - u);
+                    context.fillRect(d.x - d.size / 2, d.y - d.size / 2, d.size, d.size);
+                }
+                context.globalAlpha = u;
+                context.beginPath();
+                context.roundRect(bx, by, button.width, button.height, button.height / 2);
+                context.fill();
+                context.globalAlpha = 1;
+                if (u < 1) {
+                    dissolveFrame = requestAnimationFrame(solid);
+                    return;
+                }
+                revealLabel();
+                stillGrain.animate(
+                    [{ opacity: 1 }, { opacity: 0 }],
+                    { duration: 420, easing: 'cubic-bezier(.23,.77,.21,1)', fill: 'forwards' }
+                );
+            };
+            dissolveFrame = requestAnimationFrame(solid);
+        };
+        dissolveFrame = requestAnimationFrame(frame);
+    }
+    function resetTest() {
+        clearTimeout(testTimeout);
+        clearGrain();
+        stillness.classList.remove('developing', 'done');
+        if (stillResult) {
+            stillResult.hidden = true;
+            stillResult.setAttribute('aria-hidden', 'true');
+        }
+        if (stillDownload) {
+            stillDownload.classList.remove('show', 'letters');
+            stillDownload.hidden = true;
+        }
+    }
+    function completeTest() {
+        if (document.hidden || !stillness.open) return;
+        testTimeout = null;
+        stillness.classList.add('done');
+        testText.textContent = 'Stay here for one unbroken minute.';
+        stillResult.hidden = false;
+        track('stillness_test_completed');
+        if (reduced.matches) {
+            stillness.classList.add('shed');
+            stillResult?.removeAttribute('aria-hidden');
+            showDownload();
+            revealLabel();
+            return;
+        }
+        dissolveStill();
+    }
+    function startTest(message) {
+        resetTest();
+        testText.textContent = message;
+        if (stillResult) stillResult.hidden = false;
+        if (stillDownload) {
+            stillDownload.hidden = false;
+            stillDownload.tabIndex = -1;
+            stillDownload.setAttribute('aria-hidden', 'true');
+        }
+        stillness.classList.add('developing');
+        testTimeout = setTimeout(completeTest, 60_000);
+    }
+    $('[data-open="stillness"]').addEventListener('click', () => {
+        show(stillness);
+        startTest('Stay here for one unbroken minute.');
     });
-
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && modal.classList.contains('is-open')) {
-            closeModal();
+    stillness.addEventListener('close', resetTest);
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            cancel();
+            quiet();
+            if (cinema.open) video.pause();
+            if (stillness.open && testTimeout) resetTest();
+        } else if (stillness.open && testTimeout) {
+            startTest('Welcome back. The minute starts again.');
         }
     });
-});
-
+})();

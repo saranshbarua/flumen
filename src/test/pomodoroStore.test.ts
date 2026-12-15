@@ -14,7 +14,7 @@ vi.mock('../services/nativeBridge', () => ({
     startTimerActivity: vi.fn(),
     endTimerActivity: vi.fn(),
     updateMenuBar: vi.fn(),
-    playClickSound: vi.fn(),
+    playSound: vi.fn(),
     saveState: vi.fn(),
     loadState: vi.fn(),
     db_loadInitialData: vi.fn(),
@@ -133,5 +133,34 @@ describe('PomodoroStore - Task Locking & Sync', () => {
     expect(completionLog).toBeDefined();
     expect(completionLog?.taskId).toBe(taskId); // Still attributed via locked context
     expect(completionLog?.taskTitle).toBe('Completion Task');
+  });
+
+  it('should pass true chunk start timestamp (now - elapsed) on tick and pause', () => {
+    const baseTime = 1_700_000_000_000;
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(baseTime);
+
+    usePomodoroStore.getState().startTimer(baseTime);
+
+    // Advance 60 seconds and tick
+    nowSpy.mockReturnValue(baseTime + 60_000);
+    usePomodoroStore.getState().tick();
+
+    const tickLog = useStatsStore.getState().logs[0];
+    expect(tickLog.durationSeconds).toBe(60);
+    expect(tickLog.startedAt).toBe(baseTime);
+    expect(tickLog.timestamp).toBe(baseTime);
+    expect(tickLog.endedAt).toBe(baseTime + 60_000);
+
+    // Advance 25 more seconds and pause
+    nowSpy.mockReturnValue(baseTime + 85_000);
+    usePomodoroStore.getState().pauseTimer();
+
+    const pauseLog = useStatsStore.getState().logs[1];
+    expect(pauseLog.durationSeconds).toBe(25);
+    expect(pauseLog.startedAt).toBe(baseTime + 60_000);
+    expect(pauseLog.timestamp).toBe(baseTime + 60_000);
+    expect(pauseLog.endedAt).toBe(baseTime + 85_000);
+
+    nowSpy.mockRestore();
   });
 });

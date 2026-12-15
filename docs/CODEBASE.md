@@ -75,7 +75,7 @@ The project is built using a custom `build_app.sh` script which automates:
 1. Building the React frontend via Vite.
 2. Compiling the Swift executable **and** `flumen-mcp` helper.
 3. Creating the `.app` bundle structure with `Contents/Helpers/flumen-mcp`.
-4. Converting `icon.png` into a native `.icns` file.
+4. Bundling `AppIcon.icns` and the template menu bar icons (`FlumenMenu18Template*.png`).
 5. Signing nested helper code before the app bundle (`codesign`) for release.
 
 **Developer Mode**: In `WindowController.swift`, the app detects if it's running in Xcode or a debug build and automatically loads `localhost:5173` instead of the bundled files for Hot Module Replacement.

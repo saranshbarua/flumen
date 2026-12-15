@@ -46,28 +46,9 @@ Commit messages should be formatted as follows:
 
 ## Release Process
 
-`release-it` bumps the version, updates the changelog, and pushes a git tag.
-GitHub Actions (triggered by the tag) builds the Universal Binary, generates
-the Sparkle appcast, publishes the GitHub Release with artifacts, and commits
-the updated appcast back to the target branch.
+Releases are cut directly from GitHub Actions via **Actions -> Cut Release** — no local Mac or terminal release steps are required. See [docs/RELEASING.md](docs/RELEASING.md) for the full staging and production release guide.
 
-### Staging
-
-```bash
-git checkout staging
-git pull origin staging
-# merge feature branch(es) as needed; ensure release workflow fixes are present
-npm run release:staging
-```
-
-### Production
-
-```bash
-git checkout main
-git pull origin main
-# merge staging/feature into main; ensure release workflow fixes are present
-npm run release
-```
+Manual tag-based releases (`npm run release` on `main`) remain supported: pushing a `v*` tag triggers `.github/workflows/release.yml` directly.
 
 ### Verify
 

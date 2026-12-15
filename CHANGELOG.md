@@ -1,5 +1,7 @@
 # Changelog
 
+# [2.5.0](https://github.com/saranshbarua/flumen/compare/v2.5.0-staging.6...v2.5.0) (2026-12-06)
+
 # [2.0.0-staging.10](https://github.com/saranshbarua/flumen/compare/v2.0.0-staging.8...v2.0.0-staging.10) (2026-07-21)
 
 # [2.0.0-staging.9](https://github.com/saranshbarua/flumen/compare/v2.0.0-staging.8...v2.0.0-staging.9) (2026-07-21)

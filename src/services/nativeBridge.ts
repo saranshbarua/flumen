@@ -46,17 +46,21 @@ export const NativeBridge = {
   },
 
   /**
-   * Plays a native click sound.
+   * Plays a bundled Zen sound cue via the native Swift SoundPlayer.
    */
-  playClickSound() {
-    this.postMessage('playClickSound');
+  playSound(cue: string, volume: number) {
+    this.postMessage('playSound', { cue, volume });
   },
 
   /**
    * Shows a native notification.
    */
-  showNotification(title: string, body: string) {
-    this.postMessage('showNotification', { title, body });
+  showNotification(title: string, body: string, options?: { silent?: boolean }) {
+    this.postMessage('showNotification', {
+      title,
+      body,
+      ...(options?.silent !== undefined ? { silent: options.silent } : {}),
+    });
   },
 
   /**
@@ -104,7 +108,18 @@ export const NativeBridge = {
     this.postMessage('db_incrementPomos', { id });
   },
 
-  db_logActivity(duration: number, taskId: string | null, taskTitle: string | null, tag: string | null, isCompletion: boolean, projectId?: string | null, estimatedPomos: number = 1, snapshotFocusDuration: number = 1500, provenance?: ActivityProvenance) {
+  db_logActivity(
+    duration: number,
+    taskId: string | null,
+    taskTitle: string | null,
+    tag: string | null,
+    isCompletion: boolean,
+    projectId?: string | null,
+    estimatedPomos: number = 1,
+    snapshotFocusDuration: number = 1500,
+    provenance?: ActivityProvenance,
+    requestId?: string
+  ) {
     this.postMessage('db_logActivity', {
       duration,
       taskId,
@@ -114,7 +129,8 @@ export const NativeBridge = {
       projectId,
       estimatedPomos,
       snapshotFocusDuration,
-      provenance
+      provenance,
+      ...(requestId ? { requestId } : {}),
     });
   },
 
@@ -162,6 +178,10 @@ export const NativeBridge = {
 
   copyAgentServerCommand() {
     this.postMessage('agentCopyServerCommand');
+  },
+
+  moveToApplications() {
+    this.postMessage('agentMoveToApplications');
   },
 
   openAgentSetupGuide() {

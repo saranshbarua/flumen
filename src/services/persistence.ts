@@ -21,6 +21,8 @@ export const createPersistedState = (updatedAt: number = Date.now()) => {
       taskName: pomodoroState.taskName,
       lockedTaskContext: pomodoroState.lockedTaskContext,
       lastLoggedSeconds: pomodoroState.lastLoggedSeconds,
+      lastFocusDate: pomodoroState.lastFocusDate,
+      lastStreakSoundDate: pomodoroState.lastStreakSoundDate,
     },
     task: {
       activeTaskId: taskState.activeTaskId,

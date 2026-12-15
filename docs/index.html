@@ -3,312 +3,368 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Flumen — The Most Beautiful Focus Timer for Mac</title>
-    <meta name="description" content="A free, open-source focus timer for macOS. Beautiful menu bar timer with single-task focus, project analytics, and 100% local data. No accounts, no cloud, no tracking.">
+    <title>Flumen - Focus Timer for macOS | Free for personal use</title>
+    <meta name="description" content="Flumen is a local-first focus timer for the macOS menu bar. Give one task an uninterrupted block of time, take guided breaks, and review your work by project. Free for personal use.">
+
+    <!-- Google tag (gtag.js) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-7EW520KHKG"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-7EW520KHKG');
+    </script>
 
     <!-- Open Graph -->
     <meta property="og:title" content="Flumen — Focus Timer for Mac">
-    <meta property="og:description" content="A free, open-source focus timer for macOS. Beautiful menu bar timer, single-task focus, project analytics. 100% local data.">
-    <meta property="og:image" content="https://saranshbarua.github.io/flumen/assets/og-image.png">
+    <meta property="og:description" content="A macOS menu bar focus timer with single-task focus, project analytics, and guided breaks. Free for personal use.">
+    <meta property="og:image" content="https://saranshbarua.github.io/flumen/assets/og-image-1200x630.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
     <meta property="og:url" content="https://saranshbarua.github.io/flumen/">
     <meta property="og:type" content="website">
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Flumen — Focus Timer for Mac">
-    <meta name="twitter:description" content="A free, open-source focus timer for macOS. Beautiful menu bar timer, single-task focus, project analytics. 100% local data.">
-    <meta name="twitter:image" content="https://saranshbarua.github.io/flumen/assets/og-image.png">
+    <meta name="twitter:description" content="A macOS menu bar focus timer with single-task focus, project analytics, and guided breaks. Free for personal use.">
+    <meta name="twitter:image" content="https://saranshbarua.github.io/flumen/assets/og-image-1200x630.png">
 
     <!-- Favicon -->
-    <link rel="icon" type="image/png" href="./assets/favicon.png">
-    <link rel="apple-touch-icon" href="./assets/favicon.png">
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="./assets/favicon-32x32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
+    <link rel="canonical" href="https://saranshbarua.github.io/flumen/">
+    <link rel="preload" href="./assets/vendor/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="./style.css">
+    <noscript><style>button[data-open], button[data-sound], .revisit { display: none; }</style></noscript>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Is it free forever?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Flumen is free for personal use."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I open Flumen quickly?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Click the menu bar icon, or enable the global shortcut in Settings to open Flumen from anywhere with ⌥⇧P."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Where is my data stored?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Entirely on your Mac. Focus logs, tasks, and project data live in a local SQLite database."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I export my data?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Absolutely. You can export your entire focus history to a CSV file at any time for your own analysis or backup."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is the source available?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. The source code is available on GitHub under a Non-Commercial Share-Alike license. You can inspect it, contribute, or build it yourself."
+          }
+        }
+      ]
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Flumen",
+      "url": "https://saranshbarua.github.io/flumen/",
+      "image": "https://saranshbarua.github.io/flumen/assets/og-image-1200x630.png",
+      "applicationCategory": "ProductivityApplication",
+      "operatingSystem": "macOS 13 or later",
+      "author": { "@type": "Person", "name": "Saransh Barua" },
+      "description": "A local-first macOS focus timer for uninterrupted creative work. Free for personal use.",
+      "featureList": ["Focus blocks", "Automatic breaks", "Task Shelf", "Project tagging", "Reports and streaks", "Local SQLite storage", "CSV export", "Agent Access via MCP"],
+      "downloadUrl": "https://github.com/saranshbarua/flumen/releases/latest/download/Flumen_macOS_Universal.zip",
+      "license": "https://github.com/saranshbarua/flumen/blob/main/LICENSE",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD", "description": "Free for personal use" }
+    }
+    </script>
+    <script>
+        // Keep the first paint dark only for the introduction. Deep links go straight through.
+        if (!location.hash) {
+            let seen = false;
+            try { seen = sessionStorage.getItem('flumen.intro'); } catch { /* Storage is optional. */ }
+            if (!seen) document.documentElement.classList.add('introducing');
+        }
+    </script>
 </head>
-<body>
-    <nav class="navbar">
-        <div class="container nav-content">
-            <div class="logo">
-                <img src="./assets/favicon.png" alt="Flumen" class="logo-icon">
-                <span class="logo-text">Flumen</span>
-            </div>
-            <div class="nav-links">
-                <a href="#philosophy">Philosophy</a>
-                <a href="#features">Features</a>
-                <a href="#setup">Setup</a>
-                <a href="https://github.com/saranshbarua/flumen/releases/latest/download/Flumen_macOS_Universal.zip" class="btn btn-nav">Download Free</a>
-            </div>
-        </div>
-    </nav>
+<body id="top">
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
+        <symbol id="apple" viewBox="0 0 24 24"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></symbol>
+        <symbol id="arrow" viewBox="0 0 24 24">
+            <path d="M12 2v19m-8-8 8 8 8-8" stroke="currentColor" stroke-width="1.8" fill="none"/>
+        </symbol>
+        <symbol id="play" viewBox="0 0 18 20"><path d="M1 1 17 10 1 19Z"/></symbol>
+        <symbol id="wave" viewBox="0 0 24 18">
+            <path d="M2 7v4m5-8v12m5-14v16m5-12v8m5-6v4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        </symbol>
+    </svg>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <dialog id="prelude" class="stage" aria-labelledby="hold-label">
+        <button data-sound aria-label="Site sound" aria-pressed="true"><svg aria-hidden="true"><use href="#wave"/></svg>Sound <span>on</span></button>
+        <button class="skip">Skip</button>
+        <div class="stack" aria-hidden="true"></div>
+        <button id="hold" autofocus>
+            <span class="hold-mark">
+                <img src="./assets/flumen-mark-dark-red.svg" alt="" width="74" height="74" draggable="false">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                    <circle cx="50" cy="50" r="48" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1" transform="rotate(-90 50 50)"/>
+                </svg>
+            </span>
+            <span id="hold-label">Press and hold to focus</span>
+        </button>
+    </dialog>
 
-    <header class="hero">
-        <div class="container hero-content">
-            <div class="fade-in" style="color: var(--accent-focus); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 20px;">Free &amp; Open Source for macOS</div>
-            <h1 class="fade-in">The most beautiful focus timer<br>ever made for Mac.</h1>
-            <p class="hero-subtitle fade-in">A menu bar focus timer that's always one click away. Single-task focus, project analytics, and beautiful breaks - all stored locally on your device. No accounts. No cloud. No tracking.</p>
-            <div class="hero-ctas fade-in">
-                <div class="cta-group">
-                    <div class="cta-row">
-                        <a href="https://github.com/saranshbarua/flumen/releases/latest/download/Flumen_macOS_Universal.zip" class="btn btn-primary" id="main-download-btn">
-                            <svg style="margin-bottom: 2px;" class="btn-icon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
-                            <span>Download Free for macOS</span>
-                        </a>
-                        <a href="https://github.com/saranshbarua/flumen" class="btn btn-secondary">
-                            <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
-                            <span>View Source</span>
-                        </a>
-                    </div>
-                    <p class="onboarding-tip">First launch? <a href="#setup">See the quick setup guide</a>.</p>
-                </div>
-            </div>
-            <div class="hero-image-container fade-in">
-                <img src="./assets/banner.png" alt="Flumen App Banner" class="hero-image">
-            </div>
+    <header class="dark">
+        <a class="brand" href="#top"><img src="./assets/flumen-mark-dark-red.svg" width="37" height="37" alt="">Flumen</a>
+        <nav aria-label="Main">
+            <a href="#features">Features</a>
+            <a href="#setup">Guide</a>
+            <a href="#faq">FAQ</a>
+        </nav>
+        <div class="tools">
+            <button data-sound aria-label="Site sound" aria-pressed="true"><svg aria-hidden="true"><use href="#wave"/></svg>Sound <span>on</span></button>
+            <a class="link" href="https://github.com/saranshbarua/flumen/releases/latest/download/Flumen_macOS_Universal.zip" data-download="header">Download <svg aria-hidden="true"><use href="#arrow"/></svg></a>
         </div>
     </header>
-
-    <section id="philosophy" class="philosophy section-alt">
-        <div class="container">
-            <div class="philosophy-content fade-in">
-                <h2 class="section-title">The Philosophy of Flumen</h2>
-                <p class="section-subtitle">In a world of constant distraction, Flumen is built on the belief that true productivity comes from finding your rhythm and staying in flow. No clutter, no noise, just you and your work.</p>
-                <div class="philosophy-grid">
-                    <div class="philosophy-item">
-                        <h3>Always One Click Away</h3>
-                        <p>Lives in your menu bar, not in a browser tab or a separate window. Your timer is always accessible without breaking your flow.</p>
+    <main id="main">
+        <section class="hero dark" aria-labelledby="headline">
+            <canvas id="halftone" aria-hidden="true"></canvas>
+            <h1 id="headline"><span>Make time</span> <span>to make.</span></h1>
+            <div class="hero-copy">
+                <p>Flumen is a local-first focus timer for macOS. Give one task an unbroken stretch of time.</p>
+                <div class="actions">
+                    <div class="cta">
+                        <a class="primary" id="main-download-btn" href="https://github.com/saranshbarua/flumen/releases/latest/download/Flumen_macOS_Universal.zip" data-download="hero">
+                            <svg aria-hidden="true"><use href="#apple"/></svg> Download for macOS
+                        </a>
+                        <p class="fine">Free for personal use <a href="#setup">Quick Start Guide</a></p>
                     </div>
-                    <div class="philosophy-item">
-                        <h3>Single-Task Focus</h3>
-                        <p>Our "Task Shelf" ensures you're always focused on exactly one goal at a time.</p>
-                    </div>
-                    <div class="philosophy-item">
-                        <h3>Private by Architecture</h3>
-                        <p>Your focus data never leaves your Mac. No accounts, no cloud sync, no telemetry. Privacy guaranteed by design, not just by policy.</p>
-                    </div>
+                    <a class="link external" href="https://github.com/saranshbarua/flumen" data-event="view_source_hero_clicked">View Source <svg aria-hidden="true"><use href="#arrow"/></svg></a>
                 </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <section id="features" class="features">
-        <div class="container">
-            <!-- Feature 1: Focus -->
-            <div class="feature-row fade-in">
-                <div class="feature-text">
-                    <div class="badge">The Pulse</div>
-                    <h2>Timer in your menu bar, nowhere else.</h2>
-                    <p>Mirror your focus directly in the macOS menu bar. The animated progress ring provides a smooth, analogue sweep — no need to switch apps or open a browser to check your timer.</p>
-                </div>
-                <div class="feature-visual">
-                    <img src="./assets/main-timer.png" alt="Focus Mode" class="feature-img">
-                </div>
+        <section id="philosophy">
+            <h2>One task.<br>One stretch of time.</h2>
+            <div class="philosophy-copy">
+                <p>Set a focus block and stay with the work. Flumen keeps the time on your Mac, from the menu bar.</p>
             </div>
+        </section>
 
-            <!-- Feature 2: Plan -->
-            <div class="feature-row reverse fade-in">
-                <div class="feature-text">
-                    <div class="badge">The Shelf</div>
-                    <h2>One task at a time, with momentum tracking.</h2>
-                    <p>A slide-up drawer for managing your goals without distraction. Assign estimated sessions with a tactile stepper and track your momentum with "Flow Dots" in a high-fidelity interface.</p>
-                </div>
-                <div class="feature-visual">
-                    <img src="./assets/task-shelf.png" alt="Task Management" class="feature-img">
-                </div>
-            </div>
+        <section class="reel">
+            <a id="film" class="link" href="./assets/flumen-circles-v2.mp4" data-open="cinema" aria-label="Watch Held Still">
+                <svg aria-hidden="true"><use href="#play"/></svg>
+            </a>
+        </section>
 
-            <!-- Feature 3: Analyze -->
-            <div class="feature-row fade-in">
-                <div class="feature-text">
-                    <div class="badge">The Insight</div>
-                    <h2>See where your focus goes.</h2>
-                    <p>Visualize your productivity with elegant bar charts and project-level distributions. Gain deep insights into where your time goes with a beautifully crafted analytics dashboard.</p>
-                </div>
-                <div class="feature-visual">
-                    <img src="./assets/analytics-report-1.png" alt="Analytics Dashboard" class="feature-img">
-                </div>
+        <section id="features" class="split">
+            <h2>Inside Flumen</h2>
+            <div class="instruments">
+                <details name="instrument" open>
+                    <summary>Focus blocks</summary>
+                    <p>Enable the shortcut in Settings, then press <kbd aria-label="Option Shift P">⌥⇧P</kbd> to open Flumen from any app. Choose a task, set a duration, and start your block.</p>
+                </details>
+                <details name="instrument">
+                    <summary>Breaks on Auto-Pilot</summary>
+                    <p>Have Flumen start a guided breathing break when a block ends. Choose whether the next block starts automatically, too.</p>
+                </details>
+                <details name="instrument">
+                    <summary>Task Shelf &amp; projects</summary>
+                    <p>When another idea comes up, put it on the Task Shelf for later. Tag tasks by project to see where your time goes.</p>
+                </details>
+                <details name="instrument">
+                    <summary>Reports &amp; streaks</summary>
+                    <p>See how much time each project got this week, and which days you found time to focus.</p>
+                </details>
+                <details name="instrument">
+                    <summary>Local storage &amp; CSV export</summary>
+                    <p>Flumen saves your tasks and focus history in a SQLite database on your Mac. Export your history as a CSV file anytime.</p>
+                </details>
+                <details name="instrument">
+                    <summary>Agent Access via MCP</summary>
+                    <p>Connect AI tools through the Model Context Protocol to plan around your focus blocks. Agent Access is off by default. You can review proposed changes before they take effect.</p>
+                </details>
             </div>
+        </section>
 
-            <!-- Feature 4: Relax -->
-            <div class="feature-row reverse fade-in">
-                <div class="feature-text">
-                    <div class="badge">The Breath</div>
-                    <h2>Guided breathing between sessions.</h2>
-                    <p>During breaks, organic blobs shift in a 4-7-8 breathing rhythm. An experience that makes you calm and relaxed. Try for yourself!</p>
-                </div>
-                <div class="feature-visual">
-                    <img src="./assets/long-break.png" alt="Relaxation and Details" class="feature-img">
-                </div>
-            </div>
-        </div>
-    </section>
+        <section id="setup">
+            <h2>Quick Start Guide</h2>
+            <ol class="steps" role="list">
+                <li>
+                    <h3><a class="link" href="https://github.com/saranshbarua/flumen/releases/latest/download/Flumen_macOS_Universal.zip" data-download="guide">Download <svg aria-hidden="true"><use href="#arrow"/></svg></a></h3>
+                    <p>Unzip the download and drag <strong>Flumen.app</strong> to your <strong>Applications</strong> folder.</p>
+                </li>
+                <li>
+                    <h3>Open Flumen</h3>
+                    <p>When macOS says it can’t verify the app, click <strong>Done</strong>.</p>
+                </li>
+                <li>
+                    <h3>Approve in Settings</h3>
+                    <p>Within an hour, go to <strong>System Settings → Privacy &amp; Security</strong>. Under Security, click <strong>Open Anyway</strong>, then <strong>Open</strong>. Enter your password once.</p>
+                    <p>On macOS 13 or 14, you can instead right-click the app and choose <strong>Open</strong>.</p>
+                </li>
+            </ol>
+        </section>
 
-    <section id="setup" class="setup section-alt">
-        <div class="container">
-            <h2 class="section-title fade-in">Quick Start Guide</h2>
-            <p class="section-subtitle fade-in">Experience high-fidelity focus in three simple steps.</p>
-            <div class="setup-steps fade-in">
-                <div class="setup-step">
-                    <div class="step-number">1</div>
-                    <div class="step-content">
-                        <h3>Download</h3>
-                        <p>Grab the latest Universal Binary and move it to your <strong>Applications</strong> folder.</p>
-                    </div>
-                </div>
-                <div class="setup-step">
-                    <div class="step-number">2</div>
-                    <div class="step-content">
-                        <h3>First Launch</h3>
-                        <p><strong>Right-Click</strong> the app and select <strong>Open</strong>. macOS requires this one-time step for apps downloaded outside the App Store.</p>
-                    </div>
-                </div>
-                <div class="setup-step">
-                    <div class="step-number">3</div>
-                    <div class="step-content">
-                        <h3>Approve</h3>
-                        <p>If prompted, open <strong>System Settings</strong> > <strong>Privacy & Security</strong> and click <strong>Open Anyway</strong>. You only need to do this once.</p>
-                    </div>
-                </div>
-            </div>
-            <div class="setup-note fade-in">
-                <p>Like any direct download, macOS asks you to approve the app once. After that, it launches normally. The source code is open on GitHub if you'd like to verify or build it yourself.</p>
-            </div>
-        </div>
-    </section>
+        <section class="still" aria-labelledby="still-question">
+            <h2 id="still-question">Do you feel your focus is on point?</h2>
+            <span class="breath" aria-hidden="true"></span>
+            <button class="link" data-open="stillness">Try a minute of stillness <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+        </section>
 
-    <section id="faq" class="faq">
-        <div class="container">
-            <h2 class="section-title fade-in">Frequently Asked Questions</h2>
-            <div class="faq-grid">
-                <div class="faq-item fade-in">
-                    <h3>Is it free forever?</h3>
-                    <p>Yes. Flumen is a labor of love for the community. The core features will always remain free and open source for personal use.</p>
-                </div>
-                <div class="faq-item fade-in">
-                    <h3>Where is my data stored?</h3>
-                    <p>Entirely on your Mac. Focus logs, tasks, and project data live in a local SQLite database. There are no accounts, no cloud sync, no analytics, and no telemetry. Your focus patterns are deeply personal — Flumen keeps them that way by design.</p>
-                </div>
-                <div class="faq-item fade-in">
-                    <h3>Can I export my data?</h3>
+        <section id="faq" class="split">
+            <h2>FAQ</h2>
+            <div>
+                <details>
+                    <summary>Is it free forever?</summary>
+                    <p>Yes. Flumen is free for personal use.</p>
+                </details>
+                <details>
+                    <summary>How do I open Flumen quickly?</summary>
+                    <p>Click the menu bar icon, or enable the global shortcut in Settings to open Flumen from anywhere with ⌥⇧P.</p>
+                </details>
+                <details>
+                    <summary>Where is my data stored?</summary>
+                    <p>Entirely on your Mac. Focus logs, tasks, and project data live in a local SQLite database.</p>
+                </details>
+                <details>
+                    <summary>Can I export my data?</summary>
                     <p>Absolutely. You can export your entire focus history to a CSV file at any time for your own analysis or backup.</p>
-                </div>
-                <div class="faq-item fade-in">
-                    <h3>Is it open source?</h3>
-                    <p>Yes, the code is available on GitHub under a Non-Commercial Share-Alike license. You are welcome to contribute or build it yourself.</p>
+                </details>
+                <details>
+                    <summary>Is the source available?</summary>
+                    <p>Yes. The source code is available on GitHub under a Non-Commercial Share-Alike license. You can inspect it, contribute, or build it yourself.</p>
+                </details>
+            </div>
+        </section>
+
+        <section class="maker split dark">
+            <div class="byline">
+                <!-- Optional monochrome portrait: place an image here, before the heading. -->
+                <h2>Built by<br>Saransh Barua</h2>
+                <div class="social">
+                    <a href="https://github.com/saranshbarua" data-event="social_github_clicked">GitHub</a>
+                    <a href="https://x.com/_saranshbarua" data-event="social_x_clicked">Twitter/X</a>
                 </div>
             </div>
-        </div>
-    </section>
-
-    <section class="final-cta section-alt">
-        <div class="container">
-            <div class="final-cta-content fade-in">
-                <h2 class="section-title">Ready to find your flow?</h2>
-                <p class="section-subtitle">Free, open source, and private by design. No accounts required.</p>
-                <div class="final-cta-buttons">
-                    <a href="https://github.com/saranshbarua/flumen/releases/latest/download/Flumen_macOS_Universal.zip" class="btn btn-primary">
-                        <svg style="margin-bottom: 2px;" class="btn-icon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
-                        <span>Download Free for macOS</span>
-                    </a>
-                </div>
+            <blockquote>
+                <p>"I built Flumen because every Pomodoro app I tried was either bloated with features, ugly on macOS, or locked the basics behind a paywall. I wanted a timer that lives in the menu bar — not in a browser tab or a separate window. I believe tools like this should be free for personal use, especially in an era where anyone can build simple apps. So I made one I'd actually want to use, and gave it away."</p>
+            </blockquote>
+            <div class="support">
+                <a class="primary" href="https://github.com/sponsors/saranshbarua" data-event="sponsor">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg> Sponsor
+                </a>
+                <a class="hunt" href="https://www.producthunt.com/products/flumen-2?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-flumen-2" target="_blank" rel="noopener noreferrer">
+                    <img loading="lazy" alt="Flumen - A focus timer for macOS with an analogue soul | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1080631&amp;theme=dark&amp;t=1771343909143">
+                </a>
             </div>
-        </div>
-    </section>
+        </section>
 
-    <section class="maker">
-        <div class="container">
-            <div class="maker-content fade-in">
-                <div class="maker-info">
-                    <h3>Built by Saransh Barua</h3>
-                    <p>"I built Flumen because every Pomodoro app I tried was either bloated with features, ugly on macOS, or locked the basics behind a paywall. I wanted a timer that lives in the menu bar - not in a browser tab or a separate window -with my data stored locally, not on someone's cloud. I believe tools like this should be free and open source, especially in an era where anyone can build simple apps. So I made one I'd actually want to use, and gave it away."</p>
-                    <div class="maker-links">
-                        <a href="https://github.com/saranshbarua" class="maker-link">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>
-                            GitHub
+        <section class="closing dark">
+            <h2>What will you make?</h2>
+            <div class="closing-actions">
+                <div class="actions">
+                    <div class="cta">
+                        <a class="primary" href="https://github.com/saranshbarua/flumen/releases/latest/download/Flumen_macOS_Universal.zip" data-download="closing">
+                            <svg aria-hidden="true"><use href="#apple"/></svg> Download for macOS
                         </a>
-                        <a href="https://x.com/_saranshbarua" class="maker-link">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-                            Twitter/X
-                        </a>
-                        <a href="https://github.com/sponsors/saranshbarua" class="maker-link">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
-                            Sponsor
-                        </a>
+                        <p class="fine">Free for personal use</p>
                     </div>
+                    <a class="link external" href="https://github.com/saranshbarua/flumen" data-event="view_source_closing_clicked">View Source <svg aria-hidden="true"><use href="#arrow"/></svg></a>
                 </div>
             </div>
-        </div>
-    </section>
-
-    <footer class="footer">
-        <div class="container footer-content">
-            <div class="footer-info">
-                <div class="logo">
-                    <img src="./assets/favicon.png" alt="Flumen" class="logo-icon">
-                    <span class="logo-text">Flumen</span>
-                </div>
-                <p>A focus timer with an analogue soul.</p>
-            </div>
-            <div class="footer-links">
-                <a href="https://github.com/saranshbarua/flumen">GitHub</a>
-                <a href="https://github.com/saranshbarua/flumen/blob/main/LICENSE">License</a>
-                <a href="https://github.com/saranshbarua/flumen/releases">Releases</a>
-                <a href="https://github.com/sponsors/saranshbarua">Sponsor</a>
-            </div>
-        </div>
-        <div class="container footer-bottom">
-            <p>&copy; 2026 Saransh Barua. All rights reserved.</p>
-        </div>
+        </section>
+    </main>
+    <footer class="dark">
+        <a href="#top"><img src="./assets/flumen-lockup-horizontal-dark.svg" width="154" height="56" alt="Flumen — back to top"></a>
+        <p>© 2026 Saransh Barua. All rights reserved.</p>
+        <nav aria-label="Footer">
+            <button class="revisit">Replay intro</button>
+            <a href="https://github.com/saranshbarua/flumen" data-event="view_source_footer_clicked">GitHub</a>
+            <a href="https://github.com/saranshbarua/flumen/blob/main/LICENSE">License</a>
+            <a href="https://github.com/saranshbarua/flumen/releases">Releases</a>
+            <a href="https://github.com/sponsors/saranshbarua" data-event="sponsor">Sponsor</a>
+        </nav>
     </footer>
 
-    <!-- Floating Product Hunt badge -->
-    <div class="ph-badge">
-        <a href="https://www.producthunt.com/products/flumen-2?embed=true&amp;utm_source=badge-featured&amp;utm_medium=badge&amp;utm_campaign=badge-flumen-2" target="_blank" rel="noopener noreferrer">
-            <img alt="Flumen - A free open-source focus timer for mac with an analogue soul | Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1080631&amp;theme=dark&amp;t=1771343909143">
-        </a>
-    </div>
-
-    <!-- Download modal -->
-    <div id="download-modal" class="modal" aria-hidden="true">
-        <div class="modal-backdrop" data-close-modal></div>
-        <div class="modal-content">
-            <button type="button" class="modal-close" data-close-modal aria-label="Close">
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
-            <h3 class="modal-title">Thanks for trying Flumen</h3>
-            <p class="modal-thanks">I built this as a solo developer because I couldn't find a focus timer I actually wanted to use. Here's how to get it running.</p>
-            <div class="modal-timeline">
-                <div class="modal-step">
-                    <div class="modal-step-marker">1</div>
-                    <div class="modal-step-body">
-                        <h4>Move to Applications</h4>
-                        <p>Unzip the download and drag <strong>Flumen.app</strong> into your Applications folder.</p>
-                    </div>
-                </div>
-                <div class="modal-step">
-                    <div class="modal-step-marker">2</div>
-                    <div class="modal-step-body">
-                        <h4>Right-click to Open</h4>
-                        <p>Since it's not from the App Store, <strong>right-click</strong> the app and select <strong>Open</strong>. You only need to do this once.</p>
-                    </div>
-                </div>
-                <div class="modal-step">
-                    <div class="modal-step-marker">3</div>
-                    <div class="modal-step-body">
-                        <h4>Approve if prompted</h4>
-                        <p>If macOS asks again, go to <strong>System Settings</strong> → <strong>Privacy & Security</strong> and click <strong>Open Anyway</strong>.</p>
-                    </div>
-                </div>
+    <dialog id="cinema" class="stage" aria-label="Held Still">
+        <div class="projection">
+            <button type="button" class="close" data-close aria-label="Close film" autofocus></button>
+            <video playsinline preload="none" src="./assets/flumen-circles-v2.mp4" aria-label="Held Still" aria-describedby="film-description"></video>
+            <p id="film-description" hidden>Earth gives way to works of art, human eyes and the Flumen mark. Everything that was created on this planet required human focus. You should claim yours.</p>
+            <div class="controls">
+                <button class="playback">Play</button>
+                <input type="range" aria-label="Seek film" value="0" min="0" max="100" step="0.1">
+                <button class="sound">Mute</button>
+                <button class="fullscreen" hidden aria-label="Toggle fullscreen">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+                </button>
             </div>
-            <button type="button" class="btn btn-primary modal-download-btn" id="modal-download-btn">
-                <span>Download Flumen</span>
-                <svg class="btn-icon btn-icon-download" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            </button>
+            <p role="status"></p>
         </div>
-    </div>
-
-    <script src="script.js"></script>
+    </dialog>
+    <dialog id="stillness" class="stage light" aria-label="Stillness test">
+        <button type="button" class="close" data-close aria-label="Exit test" autofocus></button>
+        <canvas id="still-grain" aria-hidden="true"></canvas>
+        <div class="composition" aria-hidden="true"><span>S</span><span>t</span><span>i</span><span>l</span><span>l</span><span>.</span></div>
+        <div class="still-foot">
+            <p class="still-cue">Stay here for one unbroken minute.</p>
+        </div>
+        <p class="still-result" hidden>You're off to a great start. You focused for a minute. Now let's continue the streak.</p>
+        <a class="primary still-download" hidden href="https://github.com/saranshbarua/flumen/releases/latest/download/Flumen_macOS_Universal.zip" data-download="stillness">
+            <svg aria-hidden="true"><use href="#apple"/></svg> Download for macOS
+        </a>
+    </dialog>
+    <dialog id="download-modal" class="install" aria-labelledby="modal-title">
+        <button type="button" class="close" data-close aria-label="Close" autofocus></button>
+        <h2 id="modal-title">Thanks for trying Flumen</h2>
+        <p class="modal-thanks">Flumen is an unsigned app. macOS requires a one-time approval before you can use it.</p>
+        <ol class="steps" role="list">
+            <li>
+                <h3>Move to Applications</h3>
+                <p>Unzip the download and drag <strong>Flumen.app</strong> into your Applications folder.</p>
+            </li>
+            <li>
+                <h3>Open it once</h3>
+                <p>Open <strong>Flumen</strong>. Since it's not from the App Store, macOS will say it can't verify the app. Click <strong>Done</strong>.</p>
+            </li>
+            <li>
+                <h3>Approve in Settings</h3>
+                <p>Within about an hour, go to <strong>System Settings</strong> → <strong>Privacy & Security</strong>, scroll to <strong>Security</strong> and click <strong>Open Anyway</strong>. Click <strong>Open</strong> and enter your password. You only need to do this once.</p>
+                <p>On macOS 13 or 14, you can instead right-click the app and choose <strong>Open</strong>.</p>
+            </li>
+        </ol>
+        <a class="primary" id="modal-download-btn" href="https://github.com/saranshbarua/flumen/releases/latest/download/Flumen_macOS_Universal.zip" download="Flumen_macOS_Universal.zip" rel="noopener noreferrer">
+            Download Flumen <svg aria-hidden="true"><use href="#arrow"/></svg>
+        </a>
+    </dialog>
+    <script src="./assets/vendor/lenis.min.js"></script>
+    <script src="./halftone.js"></script>
+    <script src="./script.js"></script>
 </body>
 </html>

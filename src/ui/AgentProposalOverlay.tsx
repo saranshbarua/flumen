@@ -1,16 +1,22 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { NativeBridge } from '../services/nativeBridge';
+import type { ProposalPhase } from './agentProposalQueue';
 import { theme } from './theme';
+import { agentDisplayName } from './agentClientName';
 
 export interface AgentProposal {
   requestId: string;
   action: string;
+  actionTitle?: string;
   title?: string;
   task?: { id?: string; title?: string };
   project?: { id?: string; name?: string } | string;
   durationSeconds?: number;
   startedAt?: number;
   endedAt?: number;
+  reason?: string;
+  /** Per-task breakdown for batch proposals such as complete_tasks. */
+  items?: { title: string; sessions: number; durationSeconds: number }[];
   provenance?: {
     origin?: string;
     durationSource?: string;
@@ -23,122 +29,217 @@ export interface AgentProposal {
 
 interface AgentProposalOverlayProps {
   proposal: AgentProposal;
-  onResolved: (requestId: string) => void;
+  phase?: ProposalPhase;
+  error?: string;
+  /** Other proposals waiting behind this one. */
+  queuedCount?: number;
+  onApproving: (requestId: string) => void;
+  onDismiss: (requestId: string) => void;
 }
+
+const MAX_PIPS = 12;
 
 const formatDuration = (seconds?: number) => {
   if (!seconds || seconds < 1) return null;
   const minutes = Math.round(seconds / 60);
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  if (minutes < 60) return `${minutes} min`;
+  const rest = minutes % 60;
+  return rest ? `${Math.floor(minutes / 60)}h ${rest}m` : `${minutes / 60}h`;
 };
 
 const formatTime = (value?: number) =>
   value ? new Date(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : null;
 
-const AgentProposalOverlay: React.FC<AgentProposalOverlayProps> = ({ proposal, onResolved }) => {
+const formatDay = (value?: number) => {
+  if (!value) return null;
+  const date = new Date(value);
+  if (date.toDateString() === new Date().toDateString()) return null;
+  return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+};
+
+const AgentProposalOverlay: React.FC<AgentProposalOverlayProps> = ({
+  proposal,
+  phase = 'review',
+  error,
+  queuedCount = 0,
+  onApproving,
+  onDismiss,
+}) => {
   const [now, setNow] = useState(Date.now());
+  const [windowMs] = useState(() => (proposal.expiresAt ? Math.max(1, proposal.expiresAt - Date.now()) : 0));
   const expiresAt = proposal.expiresAt;
-  const expired = Boolean(expiresAt && expiresAt <= now);
+  const reviewing = phase === 'review';
+  const expired = reviewing && Boolean(expiresAt && expiresAt <= now);
 
   useEffect(() => {
-    if (!expiresAt) return;
+    if (!expiresAt || !reviewing) return;
     const interval = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(interval);
-  }, [expiresAt]);
+  }, [expiresAt, reviewing]);
 
   useEffect(() => {
     if (!expired) return;
     NativeBridge.agentProposalResult(proposal.requestId, false, 'expired');
-    onResolved(proposal.requestId);
-  }, [expired, onResolved, proposal.requestId]);
+    onDismiss(proposal.requestId);
+  }, [expired, onDismiss, proposal.requestId]);
 
-  const sideEffects = useMemo(() => {
-    if (Array.isArray(proposal.sideEffects)) return proposal.sideEffects;
-    return proposal.sideEffects ? [proposal.sideEffects] : [];
-  }, [proposal.sideEffects]);
+  const approve = () => {
+    NativeBridge.agentProposalResult(proposal.requestId, true);
+    onApproving(proposal.requestId);
+  };
 
-  const resolve = (approved: boolean) => {
-    NativeBridge.agentProposalResult(
-      proposal.requestId,
-      approved,
-      approved ? undefined : 'user_declined'
-    );
-    onResolved(proposal.requestId);
+  const decline = () => {
+    NativeBridge.agentProposalResult(proposal.requestId, false, 'user_declined');
+    onDismiss(proposal.requestId);
   };
 
   if (expired) return null;
 
-  const duration = formatDuration(proposal.durationSeconds);
   const start = formatTime(proposal.startedAt);
   const end = formatTime(proposal.endedAt);
+  const day = formatDay(proposal.startedAt);
+  const interval = start && end ? `${day ? `${day}, ` : ''}${start}–${end}` : null;
   const project = typeof proposal.project === 'string' ? proposal.project : proposal.project?.name;
+  const meta = [project, interval, formatDuration(proposal.durationSeconds)].filter(Boolean).join('  ·  ');
+  const notes = Array.isArray(proposal.sideEffects)
+    ? proposal.sideEffects
+    : proposal.sideEffects ? [proposal.sideEffects] : [];
+  const subject = proposal.items?.length ? null : proposal.task?.title;
+  const remaining = expiresAt && windowMs ? Math.max(0, Math.min(1, (expiresAt - now) / windowMs)) : 0;
+  const secondsLeft = expiresAt ? Math.max(0, Math.ceil((expiresAt - now) / 1000)) : 0;
 
   return (
-    <div role="presentation" style={backdropStyle}>
-      <section role="dialog" aria-modal="true" aria-labelledby="proposal-title" style={cardStyle}>
-        <div style={eyebrowStyle}>AGENT PROPOSAL</div>
-        <h2 id="proposal-title" style={titleStyle}>{proposal.title || proposal.summary || proposal.action}</h2>
-        <p style={introStyle}>Review the exact change. Nothing is written until you approve.</p>
+    <div role="presentation" className="agent-sheet-backdrop" style={backdropStyle}>
+      <style>{sheetMotion}</style>
+      <div className="agent-sheet" style={stackStyle}>
+        {queuedCount > 1 && <div aria-hidden style={peekStyle(2)} />}
+        {queuedCount > 0 && <div aria-hidden style={peekStyle(1)} />}
+        <section
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="proposal-title"
+          aria-busy={phase === 'applying'}
+          style={cardStyle}
+        >
+          {reviewing && expiresAt && (
+            <div
+              role="progressbar"
+              aria-label={`${secondsLeft} seconds to respond`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(remaining * 100)}
+              style={timeTrackStyle}
+            >
+              <div style={{ ...timeFillStyle, transform: `scaleX(${remaining})` }} />
+            </div>
+          )}
 
-        <dl style={detailListStyle}>
-          <Detail label="Action" value={proposal.action} />
-          <Detail label="Task" value={proposal.task?.title} />
-          <Detail label="Project" value={project} />
-          <Detail label="Time" value={start && end ? `${start}–${end}` : duration} />
-          <Detail
-            label="Source"
-            value={[
-              proposal.provenance?.origin,
-              proposal.provenance?.durationSource,
-              proposal.provenance?.source,
-            ].filter(Boolean).join(' · ') || 'Agent proposal'}
-          />
-        </dl>
-
-        {sideEffects.length > 0 && (
-          <div style={effectsStyle}>
-            <span style={effectLabelStyle}>WHAT WILL CHANGE</span>
-            {sideEffects.map((effect, index) => <span key={`${effect}-${index}`}>• {effect}</span>)}
+          <div style={originStyle}>
+            {agentDisplayName(proposal.provenance?.origin)}
+            {queuedCount > 0 && <span style={visuallyHidden}>, {queuedCount} more waiting</span>}
           </div>
-        )}
+          <h2 id="proposal-title" style={titleStyle}>{proposal.actionTitle || proposal.title || proposal.action}</h2>
+          {subject && <p style={subjectStyle}>{subject}</p>}
+          {meta && <p style={metaStyle}>{meta}</p>}
+          {proposal.reason && <p style={reasonStyle}>“{proposal.reason}”</p>}
 
-        {expiresAt && (
-          <div role="status" style={expiryStyle}>
-            Expires in {Math.max(1, Math.ceil((expiresAt - now) / 1000))} seconds
-          </div>
-        )}
+          {proposal.items && proposal.items.length > 0 && (
+            <ul aria-label="Tasks" style={itemListStyle}>
+              {proposal.items.map((item, index) => (
+                <li key={`${item.title}-${index}`} style={itemRowStyle}>
+                  <span style={itemTitleStyle}>{item.title}</span>
+                  <span style={itemMetaStyle} aria-label={`${item.sessions} sessions`}>
+                    <SessionPips count={item.sessions} />
+                    {formatDuration(item.durationSeconds) ?? '—'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 9 }}>
-          <button type="button" onClick={() => resolve(false)} style={declineButtonStyle}>Decline</button>
-          <button type="button" onClick={() => resolve(true)} style={approveButtonStyle}>Approve</button>
-        </div>
-      </section>
+          {notes.length > 0 && (
+            <ul style={notesStyle}>
+              {notes.map((note, index) => <li key={`${note}-${index}`}>{note}</li>)}
+            </ul>
+          )}
+
+          {phase === 'failed' ? (
+            <>
+              <p role="alert" style={errorStyle}>{error}</p>
+              <button type="button" className="agent-sheet-button" onClick={() => onDismiss(proposal.requestId)} style={{ ...primaryButtonStyle, marginTop: 18 }}>
+                Close
+              </button>
+            </>
+          ) : (
+            <div style={actionsStyle}>
+              <button type="button" className="agent-sheet-button" onClick={decline} disabled={!reviewing} style={buttonState(secondaryButtonStyle, reviewing)}>
+                Decline
+              </button>
+              <button type="button" className="agent-sheet-button" onClick={approve} disabled={!reviewing} style={buttonState(primaryButtonStyle, reviewing)}>
+                {phase === 'applying' ? 'Applying…' : 'Approve'}
+              </button>
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 };
 
-const Detail: React.FC<{ label: string; value?: string | null }> = ({ label, value }) =>
-  value ? (
-    <div style={detailRowStyle}>
-      <dt style={termStyle}>{label}</dt>
-      <dd style={valueStyle}>{value}</dd>
-    </div>
-  ) : null;
+const SPRING = 'cubic-bezier(0.32, 0.72, 0, 1)';
 
-const backdropStyle: React.CSSProperties = { position: 'absolute', inset: 0, zIndex: 5000, background: 'rgba(0,0,0,.72)', backdropFilter: 'blur(16px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 22, borderRadius: theme.radii.window };
-const cardStyle: React.CSSProperties = { width: '100%', maxHeight: 'calc(100% - 12px)', overflowY: 'auto', boxSizing: 'border-box', padding: 20, borderRadius: 22, background: 'linear-gradient(150deg, #1B1B1B, #111)', border: '1px solid rgba(255,255,255,.11)', boxShadow: '0 30px 80px rgba(0,0,0,.7)', color: 'white', fontFamily: theme.fonts.display };
-const eyebrowStyle: React.CSSProperties = { color: theme.colors.focus.primary, fontSize: 9, fontWeight: 800, letterSpacing: '.13em', marginBottom: 7 };
-const titleStyle: React.CSSProperties = { fontFamily: theme.fonts.brand, fontSize: 19, lineHeight: 1.2, letterSpacing: '-.025em', margin: 0 };
-const introStyle: React.CSSProperties = { color: 'rgba(255,255,255,.48)', fontSize: 11, lineHeight: 1.5, margin: '7px 0 15px' };
-const detailListStyle: React.CSSProperties = { margin: 0, padding: 11, borderRadius: 12, background: 'rgba(255,255,255,.035)', display: 'flex', flexDirection: 'column', gap: 8 };
-const detailRowStyle: React.CSSProperties = { display: 'grid', gridTemplateColumns: '70px 1fr', gap: 8 };
-const termStyle: React.CSSProperties = { color: 'rgba(255,255,255,.32)', fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '.08em' };
-const valueStyle: React.CSSProperties = { margin: 0, color: 'rgba(255,255,255,.82)', fontSize: 11, overflowWrap: 'anywhere' };
-const effectsStyle: React.CSSProperties = { marginTop: 11, padding: 11, borderRadius: 12, border: '1px solid rgba(255,159,10,.14)', background: 'rgba(255,159,10,.06)', display: 'flex', flexDirection: 'column', gap: 5, color: 'rgba(255,255,255,.65)', fontSize: 10 };
-const effectLabelStyle: React.CSSProperties = { color: '#FFB340', fontSize: 8, fontWeight: 800, letterSpacing: '.1em' };
-const expiryStyle: React.CSSProperties = { margin: '10px 0', color: 'rgba(255,255,255,.38)', fontSize: 9, textAlign: 'center' };
-const approveButtonStyle: React.CSSProperties = { height: 40, border: 0, borderRadius: 12, background: 'white', color: '#090909', fontSize: 12, fontWeight: 750, cursor: 'pointer' };
-const declineButtonStyle: React.CSSProperties = { ...approveButtonStyle, background: 'rgba(255,255,255,.065)', color: 'rgba(255,255,255,.7)', border: '1px solid rgba(255,255,255,.075)' };
+const sheetMotion = `
+  @keyframes agentSheetIn { from { transform: translateY(28px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  @keyframes agentBackdropIn { from { opacity: 0; } to { opacity: 1; } }
+  .agent-sheet-backdrop { animation: agentBackdropIn 320ms ${SPRING} both; }
+  .agent-sheet { animation: agentSheetIn 560ms ${SPRING} both; }
+  .agent-sheet-button { transition: transform 260ms ${SPRING}, opacity 260ms ${SPRING}, background-color 260ms ${SPRING}; }
+  .agent-sheet-button:not(:disabled):active { transform: scale(0.97); }
+  .agent-sheet-button:focus-visible { outline: 2px solid ${theme.colors.focus.primary}; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    .agent-sheet-backdrop, .agent-sheet { animation: none; }
+    .agent-sheet-button { transition: none; }
+  }
+`;
+
+const SessionPips: React.FC<{ count: number }> = ({ count }) => (
+  <span aria-hidden style={pipRowStyle}>
+    {Array.from({ length: Math.min(count, MAX_PIPS) }).map((_, index) => <span key={index} style={pipStyle} />)}
+    {count > MAX_PIPS && <span>+{count - MAX_PIPS}</span>}
+  </span>
+);
+
+const buttonState = (style: React.CSSProperties, enabled: boolean): React.CSSProperties =>
+  enabled ? style : { ...style, opacity: 0.4, cursor: 'default' };
+
+const backdropStyle: React.CSSProperties = { position: 'absolute', inset: 0, zIndex: 5000, background: 'rgba(0,0,0,.72)', backdropFilter: 'blur(16px)', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: 12, borderRadius: theme.radii.window };
+const stackStyle: React.CSSProperties = { position: 'relative', display: 'flex', flexDirection: 'column', maxHeight: '100%', paddingTop: 14 };
+const peekStyle = (depth: 1 | 2): React.CSSProperties => ({
+  position: 'absolute', top: 14 - depth * 6, left: depth * 12, right: depth * 12, height: 24,
+  borderRadius: `${theme.radii.button} ${theme.radii.button} 0 0`,
+  background: theme.colors.surface,
+  border: `1px solid ${theme.colors.border}`,
+  borderBottom: 'none',
+});
+const cardStyle: React.CSSProperties = { position: 'relative', width: '100%', maxHeight: '100%', overflowY: 'auto', boxSizing: 'border-box', padding: '22px 16px 16px', borderRadius: theme.radii.button, background: theme.colors.surface, border: `1px solid ${theme.colors.border}`, color: theme.colors.text.primary, fontFamily: theme.fonts.display };
+const timeTrackStyle: React.CSSProperties = { position: 'absolute', top: 10, left: '50%', width: 36, marginLeft: -18, height: 3, overflow: 'hidden', borderRadius: 3, background: theme.colors.button.background };
+const timeFillStyle: React.CSSProperties = { height: '100%', background: theme.colors.focus.primary, transformOrigin: 'left', transition: `transform 1s ${SPRING}` };
+const originStyle: React.CSSProperties = { color: theme.colors.text.muted, fontSize: '0.7rem', marginBottom: 6 };
+const titleStyle: React.CSSProperties = { fontFamily: theme.fonts.brand, fontSize: '1.25rem', fontWeight: 700, lineHeight: 1.15, letterSpacing: '-.02em', margin: 0 };
+const subjectStyle: React.CSSProperties = { margin: '6px 0 0', color: theme.colors.text.primary, fontSize: '0.9rem', lineHeight: 1.35, overflowWrap: 'anywhere' };
+const metaStyle: React.CSSProperties = { margin: '8px 0 0', color: theme.colors.text.secondary, fontSize: '0.75rem', fontVariantNumeric: 'tabular-nums', whiteSpace: 'pre-wrap' };
+const reasonStyle: React.CSSProperties = { margin: '8px 0 0', color: theme.colors.text.secondary, fontSize: '0.75rem', lineHeight: 1.45, overflowWrap: 'anywhere' };
+const itemListStyle: React.CSSProperties = { listStyle: 'none', margin: '14px 0 0', padding: 0, display: 'flex', flexDirection: 'column', borderTop: `1px solid ${theme.colors.border}` };
+const itemRowStyle: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '9px 0', borderBottom: `1px solid ${theme.colors.border}`, fontSize: '0.75rem' };
+const itemTitleStyle: React.CSSProperties = { color: theme.colors.text.primary, overflowWrap: 'anywhere' };
+const itemMetaStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, color: theme.colors.text.secondary, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' };
+const pipRowStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 4, fontSize: 10 };
+const pipStyle: React.CSSProperties = { width: 5, height: 5, borderRadius: '50%', background: 'white' };
+const notesStyle: React.CSSProperties = { listStyle: 'none', margin: '12px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 4, color: theme.colors.text.muted, fontSize: '0.7rem', lineHeight: 1.4 };
+const errorStyle: React.CSSProperties = { margin: '14px 0 0', color: theme.colors.focus.primary, fontSize: '0.75rem', lineHeight: 1.45 };
+const actionsStyle: React.CSSProperties = { display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: 8, marginTop: 20 };
+const primaryButtonStyle: React.CSSProperties = { width: '100%', height: 40, marginTop: 0, border: 'none', borderRadius: theme.radii.button, background: theme.colors.text.primary, color: theme.colors.background, fontFamily: theme.fonts.display, fontSize: '0.8rem', fontWeight: 650, cursor: 'pointer' };
+const secondaryButtonStyle: React.CSSProperties = { ...primaryButtonStyle, background: theme.colors.button.background, color: theme.colors.text.primary, border: `1px solid ${theme.colors.border}` };
+const visuallyHidden: React.CSSProperties = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' };
 
 export default AgentProposalOverlay;
-

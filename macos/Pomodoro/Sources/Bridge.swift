@@ -1,9 +1,9 @@
 import WebKit
 import UserNotifications
-import AudioToolbox
 import AppKit
 import UniformTypeIdentifiers
 import FlumenCore
+import FlumenIPC
 
 class Bridge: NSObject, WKScriptMessageHandler {
     weak var windowController: WindowController?
@@ -12,6 +12,7 @@ class Bridge: NSObject, WKScriptMessageHandler {
     init(windowController: WindowController) {
         self.windowController = windowController
         super.init()
+        SoundPlayer.shared.preloadAll()
         AgentAccessCoordinator.shared.attach(bridge: self)
     }
 
@@ -42,7 +43,8 @@ class Bridge: NSObject, WKScriptMessageHandler {
         case "showNotification":
             let title = body["title"] as? String ?? ""
             let content = body["body"] as? String ?? ""
-            showNativeNotification(title: title, body: content)
+            let silent = body["silent"] as? Bool ?? false
+            showNativeNotification(title: title, body: content, silent: silent)
 
         case "saveState":
             if let state = body["state"] as? String {
@@ -52,6 +54,8 @@ class Bridge: NSObject, WKScriptMessageHandler {
         case "loadState":
             let state = UserDefaults.standard.string(forKey: "pomodoroState") ?? ""
             sendToJS(action: "loadedState", data: ["state": state])
+            let isVisible = windowController?.isPopoverVisible ?? false
+            sendToJS(action: "windowVisibilityChanged", data: ["visible": isVisible])
 
         case "db_loadInitialData":
             loadInitialData()
@@ -94,6 +98,7 @@ class Bridge: NSObject, WKScriptMessageHandler {
                 incrementTaskPomos(id: id)
             }
         case "db_logActivity":
+            let requestId = body["requestId"] as? String
             if let duration = body["duration"] as? Int {
                 logActivity(
                     duration: duration,
@@ -104,8 +109,16 @@ class Bridge: NSObject, WKScriptMessageHandler {
                     estimatedPomos: body["estimatedPomos"] as? Int ?? 1,
                     snapshotFocusDuration: body["snapshotFocusDuration"] as? Int ?? 1500,
                     isCompletion: body["isCompletion"] as? Bool ?? false,
-                    provenance: body["provenance"] as? [String: Any]
+                    provenance: body["provenance"] as? [String: Any],
+                    requestId: requestId
                 )
+            } else if let requestId {
+                sendToJS(action: "db_logActivityResult", data: [
+                    "requestId": requestId,
+                    "success": false,
+                    "code": "validation_error",
+                    "error": "Duration must be a whole number of seconds."
+                ])
             }
         case "db_getProjects":
             getProjects()
@@ -140,11 +153,10 @@ class Bridge: NSObject, WKScriptMessageHandler {
             sendToJS(action: "pinnedStateChanged", data: ["isPinned": isPinned])
         case "beginWindowDrag":
             windowController?.beginPinnedDrag()
-        case "playClickSound":
-            if let soundUrl = Bundle.main.url(forResource: "click", withExtension: "mp3") {
-                NSSound(contentsOf: soundUrl, byReference: true)?.play()
-            } else {
-                NSSound(named: "Tink")?.play()
+        case "playSound":
+            if let cue = body["cue"] as? String {
+                let volume = (body["volume"] as? NSNumber)?.doubleValue ?? 1.0
+                SoundPlayer.shared.play(cue: cue, volume: volume)
             }
         case "startTimerActivity":
             if let appDelegate = NSApp.delegate as? AppDelegate {
@@ -166,7 +178,7 @@ class Bridge: NSObject, WKScriptMessageHandler {
         }
     }
 
-    private func showNativeNotification(title: String, body: String) {
+    private func showNativeNotification(title: String, body: String, silent: Bool = false) {
         guard Bundle.main.bundleIdentifier != nil else {
             print("Bridge: Cannot show notification - no bundle identifier found (origin null error).")
             return
@@ -175,7 +187,11 @@ class Bridge: NSObject, WKScriptMessageHandler {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        content.sound = .default
+        if silent || !SoundPreferences.isSoundEnabled() {
+            content.sound = nil
+        } else {
+            content.sound = .default
+        }
 
         let request = UNNotificationRequest(
             identifier: UUID().uuidString,
@@ -282,7 +298,8 @@ class Bridge: NSObject, WKScriptMessageHandler {
         estimatedPomos: Int,
         snapshotFocusDuration: Int,
         isCompletion: Bool,
-        provenance: [String: Any]?
+        provenance: [String: Any]?,
+        requestId: String? = nil
     ) {
         do {
             let source = provenance?["source"] as? String
@@ -296,6 +313,8 @@ class Bridge: NSObject, WKScriptMessageHandler {
                 timestamp = Date(timeIntervalSince1970: startedAt / 1000)
             } else if let startedAt = provenance?["startedAt"] as? Int {
                 timestamp = Date(timeIntervalSince1970: Double(startedAt) / 1000)
+            } else if source == "timer" {
+                timestamp = Date().addingTimeInterval(TimeInterval(-max(0, duration)))
             } else {
                 timestamp = Date()
             }
@@ -316,8 +335,36 @@ class Bridge: NSObject, WKScriptMessageHandler {
                 externalReference: provenance?["externalReference"] as? String,
                 idempotencyKey: provenance?["idempotencyKey"] as? String
             )
+
+            if source == "manual" || requestId != nil {
+                getReports()
+            }
+            if let requestId {
+                sendToJS(action: "db_logActivityResult", data: [
+                    "requestId": requestId,
+                    "success": true
+                ])
+            }
+        } catch let error as IPCStructuredError {
+            print("Bridge: db_logActivity failed: \(error)")
+            if let requestId {
+                sendToJS(action: "db_logActivityResult", data: [
+                    "requestId": requestId,
+                    "success": false,
+                    "code": error.code,
+                    "error": error.message
+                ])
+            }
         } catch {
             print("Bridge: db_logActivity failed: \(error)")
+            if let requestId {
+                sendToJS(action: "db_logActivityResult", data: [
+                    "requestId": requestId,
+                    "success": false,
+                    "code": "internal_error",
+                    "error": error.localizedDescription
+                ])
+            }
         }
     }
 

@@ -10,7 +10,7 @@ vi.mock('../services/nativeBridge', () => ({
     endTimerActivity: vi.fn(),
     showNotification: vi.fn(),
     updateMenuBar: vi.fn(),
-    playClickSound: vi.fn(),
+    playSound: vi.fn(),
     db_logActivity: vi.fn(),
     saveState: vi.fn(),
     loadState: vi.fn(),
@@ -103,7 +103,8 @@ describe('Background Recovery Tests', () => {
     expect(NativeBridge.endTimerActivity).toHaveBeenCalled();
     expect(NativeBridge.showNotification).toHaveBeenCalledWith(
       "Focus Session Complete",
-      expect.any(String)
+      expect.any(String),
+      { silent: true }
     );
   });
 

@@ -6,15 +6,14 @@ Flumen exposes a local MCP server through a signed stdio helper bundled inside t
 
 - Flumen is running on this Mac
 - Agent Access is enabled
-- Read Focus Data is on (required while Agent Access is on)
-- Allow Proposals is on only if the agent should propose writes
-- Every write is confirmed inside Flumen
+- For write tools (tasks, time logs, timer actions), Agent Access must be on
+- **Ask before applying** (Settings → Agent Access): when on, each write shows a Flumen approval card; when off, valid writes apply immediately (the tool result includes `autoApplied`)
 
 If Agent Access is off or Flumen is closed, `flumen-mcp` refuses to stay connected. Cursor should show an error or disconnected state — not a healthy green session. That is intentional: Cursor “connected” must not outlive Flumen authorization.
 
-## Branding in agent clients
+## Client compatibility
 
-`flumen-mcp` advertises Flumen’s mark via MCP SEP-973 `icons` on `serverInfo`, tools, resources, and prompts (embedded PNG data URI). Clients that implement icon rendering (Cursor, Claude, ChatGPT, and others) can show it next to Flumen tool calls. Display still depends on each client’s UI support.
+The helper speaks standard MCP stdio JSON. In `initialize`, `serverInfo` includes `title` (`"Flumen"`), `websiteUrl`, and themed `icons` (`light` and `dark` variants per MCP 2025-11-25, with hosted GitHub Pages PNG/SVG URLs and embedded 64×64 base64 PNG fallbacks for offline use). Tool, resource, and prompt definitions omit optional icon fields. A client only needs the absolute path to `flumen-mcp`. When that binary is inside `Flumen.app`, it finds that app’s bundle id itself. Set `FLUMEN_BUNDLE_ID` only to target a different build than the one that contains the helper.
 
 ## Add to Cursor
 
@@ -83,14 +82,14 @@ Flumen never edits client config files for you.
 | `app_unavailable` / Open Flumen | Launch Flumen and turn on Agent Access |
 | Helper exits / Cursor shows error | Expected when Agent Access is off or Flumen is closed |
 | `agent_access_disabled` | Settings → Agent Access → Turn On |
-| `permission_denied` for writes | Enable Allow Proposals |
-| `user_declined` / `proposal_expired` | Approve the proposal in Flumen within two minutes |
+| `permission_denied` for reads | Agent Access requires read access; turn access back on |
+| `user_declined` / `proposal_expired` | With **Ask before applying** on, approve the proposal in Flumen within two minutes |
 | Helper not found | Reinstall/update Flumen; copy the helper command again from Advanced |
 | Staging/production mismatch | Use the helper from the same app that is running |
 
 ## Privacy boundary
 
-Flumen keeps focus data on this Mac. A connected agent may send requested tasks or history to its model provider. Writes never apply without Flumen-side confirmation.
+Flumen keeps focus data on this Mac. A connected agent may send requested tasks or history to its model provider. When **Ask before applying** is on, Flumen shows each write for approval before it commits; when it is off, writes apply as soon as Flumen validates them.
 
 ## Uninstall / turn off
 
