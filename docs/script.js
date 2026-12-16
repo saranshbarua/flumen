@@ -928,6 +928,34 @@
                 if (stamp[(py * plate.width + px) * 4 + 3] > 140) targets.push(x + step * .5, y + step * .5);
             }
         }
+        if (cells.length < 4) {
+            const color = getComputedStyle(letters[0]).color.match(/\d+/g) || [9, 10, 12];
+            for (const letter of letters) {
+                const box = letter.getBoundingClientRect();
+                const left = box.left - root.left, top = box.top - root.top;
+                for (let y = top; y < top + box.height; y += pitch) {
+                    for (let x = left; x < left + box.width; x += pitch) {
+                        const edge = .55 * ((x - left) / (box.width || 1)) + .45 * (1 - (y - top) / (box.height || 1));
+                        const band = Math.floor(239 * (.73 * edge + .27 * random()));
+                        const cell = { x, y, band, r: +color[0], g: +color[1], b: +color[2] };
+                        cells.push(cell);
+                        tiles[band].push(cell);
+                    }
+                }
+            }
+        }
+        if (targets.length < 4 && button.width >= 8) {
+            const radius = button.height / 2;
+            const midX = bx + button.width / 2, midY = by + button.height / 2;
+            for (let y = by; y < by + button.height; y += step) {
+                for (let x = bx; x < bx + button.width; x += step) {
+                    const cx = x + step * .5, cy = y + step * .5;
+                    const inset = Math.max(0, Math.abs(cx - midX) - (button.width / 2 - radius));
+                    const dy = Math.abs(cy - midY);
+                    if (inset * inset + dy * dy <= radius * radius) targets.push(cx, cy);
+                }
+            }
+        }
         if (cells.length < 4 || targets.length < 4) {
             stillGrain.style.opacity = '';
             stillness.classList.add('shed');
@@ -1069,10 +1097,12 @@
         stillness.classList.add('developing');
         testTimeout = setTimeout(completeTest, 60_000);
     }
-    $('[data-open="stillness"]').addEventListener('click', () => {
-        show(stillness);
-        startTest('Stay here for sixty unbroken seconds.');
-    });
+    for (const opener of document.querySelectorAll('[data-open="stillness"]')) {
+        opener.addEventListener('click', () => {
+            show(stillness);
+            startTest('Stay here for sixty unbroken seconds.');
+        });
+    }
     stillness.addEventListener('close', resetTest);
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
