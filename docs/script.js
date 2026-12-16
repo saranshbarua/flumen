@@ -374,16 +374,33 @@
             row.classList.toggle('tucked', depth > 0);
             row.classList.toggle('in', visible > 0 && depth <= layers);
             const y = Math.min(age, visible - 1) * height + depth * lip;
-            row.style.transform = `translateY(${y}px) scaleX(${1 - depth * .05})`;
+            const squeeze = 1 - depth * .05;
+            row.style.transform = `translateY(${y}px) scaleX(${squeeze})`;
+            const icon = row.querySelector('svg');
+            if (icon) icon.style.transform = squeeze === 1 ? '' : `scaleX(${1 / squeeze})`;
             row.querySelector('small').textContent = age ? `${Math.ceil(age / 2)}m ago` : 'now';
         });
+    }
+    function noticeIcon(name) {
+        const symbol = document.getElementById(name);
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 40 40');
+        svg.setAttribute('aria-hidden', 'true');
+        const stamp = `${name}${cursor}`;
+        // A copied icon keeps its own gradient ids. Shared ids inside a blurred card
+        // paint blank or stretched on mobile Safari.
+        svg.innerHTML = symbol.innerHTML
+            .replace(/url\(#([^)]+)\)/g, (_, id) => `url(#${id}-${stamp})`)
+            .replace(/\sid="([^"]+)"/g, (_, id) => ` id="${id}-${stamp}"`);
+        return svg;
     }
     function push() {
         const [icon, title, message] = messages[cursor++ % messages.length];
         const row = document.createElement('div');
         row.className = 'notice';
-        row.innerHTML = `<svg><use href="./assets/notifications.svg#${icon}"/></svg>
-            <div><b>${title}<small></small></b>${message}</div>`;
+        const copy = document.createElement('div');
+        copy.innerHTML = `<b>${title}<small></small></b>${message}`;
+        row.append(noticeIcon(icon), copy);
         stack.append(row);
         if (stack.children.length > maxRows + layers) stack.firstElementChild.remove();
         return row;

@@ -48,17 +48,29 @@ Flumen is unsigned. macOS asks for a one-time approval.
 
 ## FAQ
 
+### What is Flumen?
+
+Flumen is a focus timer in the macOS menu bar. Your tasks and focus logs stay on your Mac. It is free for personal use.
+
+### Where is my data stored?
+
+Tasks and focus logs stay in a SQLite database on your Mac. Flumen has no account and does not sync to the cloud.
+
+### Can I export my data?
+
+Yes. Export your tasks and focus logs to a CSV file whenever you want.
+
 ### Why does macOS say it can't verify the app?
 
-Flumen is built and shared independently, without a paid Apple notarization certificate. After moving Flumen.app to Applications and opening it once, use System Settings → Privacy & Security → Open Anyway.
+Flumen is shared without a paid Apple notarization certificate. Move Flumen.app into Applications and open it once. Then open System Settings, choose Privacy & Security, and click Open Anyway. You only do this once.
 
 ### Is it free forever?
 
-Yes. Flumen is free for personal use, with no account or paywall.
+Yes. Flumen is free for personal use. There is no account and no paywall.
 
 ### Can I inspect or build the code myself?
 
-Yes. The full source is on GitHub under a Non-Commercial Share-Alike license.
+Yes. The source is on GitHub under a Non-Commercial Share-Alike license.
 
 ## Elsewhere
 
@@ -69,5 +81,5 @@ Yes. The full source is on GitHub under a Non-Commercial Share-Alike license.
 
 ```json
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Flumen","url":"https://useflumen.com/","image":"https://useflumen.com/assets/og-image-1200x630.png","applicationCategory":"ProductivityApplication","operatingSystem":"macOS 13 or later","author":{"@type":"Person","name":"Saransh Barua"},"description":"A local-first macOS focus timer for uninterrupted creative work. Free for personal use.","featureList":["Focus blocks","Automatic breaks","Task Shelf","Project tagging","Reports and streaks","Local SQLite storage","CSV export","Agent Access via MCP"],"downloadUrl":"https://github.com/saranshbarua/flumen/releases/latest/download/Flumen_macOS_Universal.zip","license":"https://github.com/saranshbarua/flumen/blob/main/LICENSE","offers":{"@type":"Offer","price":"0","priceCurrency":"USD","description":"Free for personal use"}}
-{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Why does macOS say it can't verify the app?","acceptedAnswer":{"@type":"Answer","text":"Flumen is built and shared independently without a paid Apple notarization certificate. After moving Flumen.app to Applications and opening it once, go to System Settings → Privacy & Security and click Open Anyway. You only do this once."}},{"@type":"Question","name":"Is it free forever?","acceptedAnswer":{"@type":"Answer","text":"Yes. Flumen is free for personal use, with no account or paywall."}},{"@type":"Question","name":"Can I inspect or build the code myself?","acceptedAnswer":{"@type":"Answer","text":"Yes. The full source is on GitHub under a Non-Commercial Share-Alike license."}}]}
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is Flumen?","acceptedAnswer":{"@type":"Answer","text":"Flumen is a focus timer in the macOS menu bar. Your tasks and focus logs stay on your Mac. It is free for personal use."}},{"@type":"Question","name":"Where is my data stored?","acceptedAnswer":{"@type":"Answer","text":"Tasks and focus logs stay in a SQLite database on your Mac. Flumen has no account and does not sync to the cloud."}},{"@type":"Question","name":"Can I export my data?","acceptedAnswer":{"@type":"Answer","text":"Yes. Export your tasks and focus logs to a CSV file whenever you want."}},{"@type":"Question","name":"Why does macOS say it can't verify the app?","acceptedAnswer":{"@type":"Answer","text":"Flumen is shared without a paid Apple notarization certificate. Move Flumen.app into Applications and open it once. Then open System Settings, choose Privacy & Security, and click Open Anyway. You only do this once."}},{"@type":"Question","name":"Is it free forever?","acceptedAnswer":{"@type":"Answer","text":"Yes. Flumen is free for personal use. There is no account and no paywall."}},{"@type":"Question","name":"Can I inspect or build the code myself?","acceptedAnswer":{"@type":"Answer","text":"Yes. The source is on GitHub under a Non-Commercial Share-Alike license."}}]}
 ```
