@@ -51,10 +51,34 @@
       "mainEntity": [
         {
           "@type": "Question",
+          "name": "What is Flumen?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Flumen is a focus timer in the macOS menu bar. Your tasks and focus logs stay on your Mac. It is free for personal use."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Where is my data stored?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Tasks and focus logs stay in a SQLite database on your Mac. Flumen has no account and does not sync to the cloud."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I export my data?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. Export your tasks and focus logs to a CSV file whenever you want."
+          }
+        },
+        {
+          "@type": "Question",
           "name": "Why does macOS say it can't verify the app?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Flumen is built and shared independently without a paid Apple notarization certificate. After moving Flumen.app to Applications and opening it once, go to System Settings → Privacy & Security and click Open Anyway. You only do this once."
+            "text": "Flumen is shared without a paid Apple notarization certificate. Move Flumen.app into Applications and open it once. Then open System Settings, choose Privacy & Security, and click Open Anyway. You only do this once."
           }
         },
         {
@@ -62,7 +86,7 @@
           "name": "Is it free forever?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. Flumen is free for personal use, with no account or paywall."
+            "text": "Yes. Flumen is free for personal use. There is no account and no paywall."
           }
         },
         {
@@ -70,7 +94,7 @@
           "name": "Can I inspect or build the code myself?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. The full source is on GitHub under a Non-Commercial Share-Alike license."
+            "text": "Yes. The source is on GitHub under a Non-Commercial Share-Alike license."
           }
         }
       ]
@@ -111,6 +135,56 @@
         <symbol id="play" viewBox="0 0 18 20"><path d="M1 1 17 10 1 19Z"/></symbol>
         <symbol id="wave" viewBox="0 0 24 18">
             <path d="M2 7v4m5-8v12m5-14v16m5-12v8m5-6v4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        </symbol>
+        <symbol id="news" viewBox="0 0 40 40">
+            <defs>
+                <linearGradient id="news-paper" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f1f2f4"/></linearGradient>
+                <linearGradient id="news-headline" x2="0" y2="1"><stop stop-color="#ff4057"/><stop offset="1" stop-color="#e71b37"/></linearGradient>
+            </defs>
+            <path fill="url(#news-paper)" d="M14 0h12c4.8 0 7.19.35 9.16 1.41a8.42 8.42 0 0 1 3.43 3.43C39.65 6.81 40 9.2 40 14v12c0 4.8-.35 7.19-1.41 9.16a8.42 8.42 0 0 1-3.43 3.43C33.19 39.65 30.8 40 26 40H14c-4.8 0-7.19-.35-9.16-1.41a8.42 8.42 0 0 1-3.43-3.43C.35 33.19 0 30.8 0 26V14c0-4.8.35-7.19 1.41-9.16a8.42 8.42 0 0 1 3.43-3.43C6.81.35 9.2 0 14 0Z"/>
+            <rect x="6.5" y="9.3" width="18" height="4.2" rx="1.25" fill="url(#news-headline)"/>
+            <g fill="#28292c"><rect x="6.5" y="16.05" width="27" height="3.35" rx="1.1"/><rect x="6.5" y="21.8" width="27" height="3.35" rx="1.1"/><rect x="6.5" y="27.55" width="21.5" height="3.35" rx="1.1"/></g>
+        </symbol>
+        <symbol id="messages" viewBox="0 0 40 40">
+            <defs>
+                <linearGradient id="messages-green" x2="0" y2="1"><stop stop-color="#65ed7d"/><stop offset=".48" stop-color="#38db5b"/><stop offset="1" stop-color="#0aba35"/></linearGradient>
+                <linearGradient id="messages-bubble" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f6fff7"/></linearGradient>
+            </defs>
+            <path fill="url(#messages-green)" d="M14 0h12c4.8 0 7.19.35 9.16 1.41a8.42 8.42 0 0 1 3.43 3.43C39.65 6.81 40 9.2 40 14v12c0 4.8-.35 7.19-1.41 9.16a8.42 8.42 0 0 1-3.43 3.43C33.19 39.65 30.8 40 26 40H14c-4.8 0-7.19-.35-9.16-1.41a8.42 8.42 0 0 1-3.43-3.43C.35 33.19 0 30.8 0 26V14c0-4.8.35-7.19 1.41-9.16a8.42 8.42 0 0 1 3.43-3.43C6.81.35 9.2 0 14 0Z"/>
+            <path fill="url(#messages-bubble)" d="M20 7.85c-7.46 0-13.5 5.02-13.5 11.22 0 3.28 1.69 6.23 4.39 8.28-.31 1.88-1.33 3.75-2.83 5.06 2.65-.12 5.36-1.22 7.4-2.77 1.42.42 2.95.65 4.54.65 7.46 0 13.5-5.02 13.5-11.22S27.46 7.85 20 7.85Z"/>
+        </symbol>
+        <symbol id="screen" viewBox="0 0 40 40">
+            <defs>
+                <linearGradient id="screen-violet" x1=".18" x2=".75" y2="1"><stop stop-color="#8874ff"/><stop offset=".48" stop-color="#7458f5"/><stop offset="1" stop-color="#583ad8"/></linearGradient>
+            </defs>
+            <path fill="url(#screen-violet)" d="M14 0h12c4.8 0 7.19.35 9.16 1.41a8.42 8.42 0 0 1 3.43 3.43C39.65 6.81 40 9.2 40 14v12c0 4.8-.35 7.19-1.41 9.16a8.42 8.42 0 0 1-3.43 3.43C33.19 39.65 30.8 40 26 40H14c-4.8 0-7.19-.35-9.16-1.41a8.42 8.42 0 0 1-3.43-3.43C.35 33.19 0 30.8 0 26V14c0-4.8.35-7.19 1.41-9.16a8.42 8.42 0 0 1 3.43-3.43C6.81.35 9.2 0 14 0Z"/>
+            <g fill="#fff"><rect x="8.9" y="22.5" width="4.9" height="9" rx="1.35"/><rect x="17.55" y="15.5" width="4.9" height="16" rx="1.35"/><rect x="26.2" y="8.5" width="4.9" height="23" rx="1.35"/></g>
+        </symbol>
+        <symbol id="mail" viewBox="0 0 40 40">
+            <defs>
+                <linearGradient id="mail-blue" x2="0" y2="1"><stop stop-color="#69ceff"/><stop offset=".46" stop-color="#37a9ff"/><stop offset="1" stop-color="#0876f7"/></linearGradient>
+                <linearGradient id="mail-paper" x2="0" y2="1"><stop stop-color="#e8f5ff"/><stop offset="1" stop-color="#fff"/></linearGradient>
+            </defs>
+            <path fill="url(#mail-blue)" d="M14 0h12c4.8 0 7.19.35 9.16 1.41a8.42 8.42 0 0 1 3.43 3.43C39.65 6.81 40 9.2 40 14v12c0 4.8-.35 7.19-1.41 9.16a8.42 8.42 0 0 1-3.43 3.43C33.19 39.65 30.8 40 26 40H14c-4.8 0-7.19-.35-9.16-1.41a8.42 8.42 0 0 1-3.43-3.43C.35 33.19 0 30.8 0 26V14c0-4.8.35-7.19 1.41-9.16a8.42 8.42 0 0 1 3.43-3.43C6.81.35 9.2 0 14 0Z"/>
+            <path fill="url(#mail-paper)" d="M7 13.12 18.05 21.7a3.18 3.18 0 0 0 3.9 0L33 13.12v13.39a3.14 3.14 0 0 1-3.14 3.14H10.14A3.14 3.14 0 0 1 7 26.51Z"/>
+            <path fill="#fff" d="M7.58 11.62a3.14 3.14 0 0 1 2.56-1.32h19.72c1.06 0 1.99.52 2.56 1.32L21 20.47a1.63 1.63 0 0 1-2 0Z"/>
+        </symbol>
+        <symbol id="calendar" viewBox="0 0 40 40">
+            <defs>
+                <linearGradient id="calendar-page" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f4f4f6"/></linearGradient>
+                <linearGradient id="calendar-red" x2="0" y2="1"><stop stop-color="#ff5c47"/><stop offset="1" stop-color="#f32d28"/></linearGradient>
+            </defs>
+            <path fill="url(#calendar-page)" d="M0 12h40v14c0 4.8-.35 7.19-1.41 9.16a8.42 8.42 0 0 1-3.43 3.43C33.19 39.65 30.8 40 26 40H14c-4.8 0-7.19-.35-9.16-1.41a8.42 8.42 0 0 1-3.43-3.43C.35 33.19 0 30.8 0 26Z"/>
+            <path fill="url(#calendar-red)" d="M0 12.5C.06 8.68.46 6.6 1.41 4.84a8.42 8.42 0 0 1 3.43-3.43C6.81.35 9.2 0 14 0h12c4.8 0 7.19.35 9.16 1.41a8.42 8.42 0 0 1 3.43 3.43c.95 1.76 1.35 3.84 1.41 7.66Z"/>
+            <g fill="#fff">
+                <path d="M11.13 7.71h1.28c.08.63.62 1 1.43 1 .77 0 1.26-.33 1.26-.84 0-.46-.31-.69-1.12-.86l-.89-.19c-1.19-.25-1.8-.87-1.8-1.82 0-1.19 1.04-2.03 2.52-2.03 1.53 0 2.48.78 2.53 2.02h-1.27c-.07-.58-.54-.93-1.27-.93-.69 0-1.16.33-1.16.82 0 .42.32.66 1.07.82l.89.19c1.32.28 1.86.81 1.86 1.81 0 1.29-1.01 2.1-2.68 2.1-1.61 0-2.59-.77-2.65-2.09Z"/>
+                <path d="M17.34 3.09h1.35v4.08c0 .9.5 1.43 1.41 1.43.9 0 1.41-.53 1.41-1.43V3.09h1.35v4.2c0 1.5-1.07 2.51-2.76 2.51-1.7 0-2.76-1.01-2.76-2.51Z"/>
+                <path d="M24 9.68V3.09h1.17l3.04 4.26V3.09h1.31v6.59h-1.16l-3.05-4.29v4.29Z"/>
+            </g>
+            <g fill="#141416">
+                <path d="M12.75 18.62h-.06L7.9 22.04v-2.53l4.85-3.53h2.36v18.84h-2.36Z"/>
+                <path d="M18.7 29.91h2.31c.19 1.91 1.92 3.16 4.45 3.16 2.52 0 4.3-1.42 4.3-3.45 0-2.27-1.69-3.54-4.6-3.54h-2.22v-2h2.12c2.44 0 4.12-1.38 4.12-3.35 0-1.9-1.34-3.1-3.76-3.1-2.28 0-3.87 1.27-4.07 3.28h-2.27c.24-3.24 2.73-5.3 6.44-5.3 3.6 0 6.05 2 6.05 4.83 0 2.28-1.49 3.93-3.71 4.45V25c2.72.28 4.34 2.04 4.34 4.55 0 3.24-2.85 5.61-6.77 5.61-3.88 0-6.55-2.14-6.73-5.25Z"/>
+            </g>
         </symbol>
     </svg>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -353,16 +427,28 @@
             <h2>FAQ</h2>
             <div>
                 <details>
-                    <summary>Why does macOS say it can’t verify the app?</summary>
-                    <p>Flumen is built and shared independently without a paid Apple notarization certificate. After moving <strong>Flumen.app</strong> to Applications and opening it once, go to <strong>System Settings → Privacy &amp; Security</strong> and click <strong>Open Anyway</strong>. You only do this once.</p>
+                    <summary>What is Flumen?</summary>
+                    <p>Flumen is a focus timer in the macOS menu bar. Your tasks and focus logs stay on your Mac. It is free for personal use.</p>
+                </details>
+                <details>
+                    <summary>Where is my data stored?</summary>
+                    <p>Tasks and focus logs stay in a SQLite database on your Mac. Flumen has no account and does not sync to the cloud.</p>
+                </details>
+                <details>
+                    <summary>Can I export my data?</summary>
+                    <p>Yes. Export your tasks and focus logs to a CSV file whenever you want.</p>
+                </details>
+                <details>
+                    <summary>Why does macOS say it can't verify the app?</summary>
+                    <p>Flumen is shared without a paid Apple notarization certificate. Move Flumen.app into Applications and open it once. Then open System Settings, choose Privacy &amp; Security, and click Open Anyway. You only do this once.</p>
                 </details>
                 <details>
                     <summary>Is it free forever?</summary>
-                    <p>Yes. Flumen is free for personal use, with no account or paywall.</p>
+                    <p>Yes. Flumen is free for personal use. There is no account and no paywall.</p>
                 </details>
                 <details>
                     <summary>Can I inspect or build the code myself?</summary>
-                    <p>Yes. The full source is on GitHub under a Non-Commercial Share-Alike license.</p>
+                    <p>Yes. The source is on GitHub under a Non-Commercial Share-Alike license.</p>
                 </details>
             </div>
         </section>

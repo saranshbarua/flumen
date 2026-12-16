@@ -335,8 +335,8 @@ dialog::backdrop { background: #000a; }
 .stack.instant .notice { transition: none; }
 .notice[hidden] { opacity: 0; }
 .notice.tucked { background: #141416; }
-.notice.tucked > * { visibility: hidden; }
-.notice svg { width: 34px; height: 34px; }
+.notice.tucked > svg, .notice.tucked > div { visibility: hidden; }
+.notice svg { width: 34px; height: 34px; flex: none; display: block; }
 .notice div { min-width: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .notice b { display: flex; justify-content: space-between; align-items: center; font-weight: 600; margin-bottom: .16em; }
 .notice small { color: #8c8c96; font-size: .86em; font-weight: 400; font-variant-numeric: tabular-nums; }
@@ -1460,14 +1460,26 @@ footer nav { flex-wrap: wrap; }
     .notice {
         align-items: center;
         gap: 10px;
-        padding: 10px 14px 10px 10px;
+        padding: 10px 14px 10px 12px;
         border: 0;
-        border-radius: 24px;
-        background: #1c1c1ee8;
+        border-radius: 22px;
+        background: transparent;
         box-shadow: 0 10px 28px #00000066;
-        backdrop-filter: blur(18px);
+        filter: none;
         font-size: 15px;
+        isolation: isolate;
     }
+    .notice::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        background: #1c1c1ee8;
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        z-index: -1;
+    }
+    .notice.tucked::before { background: #141416; backdrop-filter: none; -webkit-backdrop-filter: none; }
     .notice svg { width: 38px; height: 38px; }
     .notice div { white-space: normal; }
     .notice b { font-weight: 600; margin-bottom: .08em; }
