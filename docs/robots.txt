@@ -1,0 +1,34 @@
+# Flumen — https://useflumen.com
+# Usage preferences: https://contentsignals.org/
+# search    — index the site and return links and excerpts
+# ai-input  — agents may read the page, including the markdown representation
+# ai-train  — model training is refused
+
+# Search crawlers and user-triggered fetchers may read the site.
+User-agent: OAI-SearchBot
+User-agent: Claude-SearchBot
+User-agent: Claude-Web
+User-agent: PerplexityBot
+User-agent: ChatGPT-User
+User-agent: Claude-User
+User-agent: Perplexity-User
+Content-Signal: ai-train=no, search=yes, ai-input=yes
+Allow: /
+
+# Training crawlers may not. Google-Extended does not affect Google Search.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Anthropic-AI
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: CCBot
+User-agent: Bytespider
+User-agent: Amazonbot
+Content-Signal: ai-train=no, search=yes, ai-input=yes
+Disallow: /
+
+User-agent: *
+Content-Signal: ai-train=no, search=yes, ai-input=yes
+Allow: /
+
+Sitemap: https://useflumen.com/sitemap.xml
