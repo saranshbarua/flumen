@@ -1261,7 +1261,7 @@ kbd { font: 550 1.02em system-ui, sans-serif; white-space: nowrap; }
 .composition span:nth-child(odd) { --drift: -16svh; }
 .composition span:nth-child(even) { --drift: 19svh; }
 .composition span:nth-child(3n) { --drift: -5svh; }
-.developing .composition span { animation: arrive 5s cubic-bezier(.39,.18,.61,.82) both; }
+.developing .composition span { animation: arrive 60s cubic-bezier(.39,.18,.61,.82) both; }
 .done .composition span { animation: none; translate: 0 0; opacity: 1; }
 #stillness.shed .composition { visibility: hidden; }
 @keyframes arrive {
