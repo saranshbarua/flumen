@@ -774,7 +774,7 @@ html.holding-film { overflow: hidden; }
 /* Product and first launch */
 .split, #setup { padding: var(--space) var(--edge) 0; }
 #faq { padding-bottom: clamp(180px, 22vh, 320px); }
-#features { padding-top: clamp(88px, 10vw, 200px); }
+#features .split { padding-top: clamp(88px, 10vw, 200px); }
 .split {
     display: grid;
     grid-template-columns: 44% 48%;
@@ -994,6 +994,65 @@ details:first-child summary { margin-top: -.45em; }
 .proposal-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 16px; font-size: 15px; font-weight: 580; text-align: center; cursor: default; user-select: none; }
 .proposal-actions span { padding: 11px 0; border-radius: 13px; background: rgba(255, 255, 255, .09); }
 .proposal-actions span + span { background: #fff; color: #000; }
+/* On a screen with room, these sections stay put while scrolling steps through their items. */
+.holding { height: calc(100svh * (1 + var(--steps) * var(--step))); }
+.holding .hold-screen {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    padding-block: 112px clamp(28px, 5svh, 64px);
+}
+.agents.holding { padding: 0; }
+.agents.holding .hold-screen { padding-inline: var(--edge); }
+#features.holding .split { align-items: stretch; }
+#features.holding h2 { font-size: clamp(2.4rem, min(4.4vw, 8.4svh), 6.2rem); }
+#features.holding .features-lead { position: static; display: flex; flex-direction: column; min-height: 0; }
+#features.holding .bezel-stage { flex: 1; min-height: 0; max-height: 820px; margin-top: clamp(20px, 3svh, 40px); }
+#features.holding :is(.feature-stage, .stage-viewport) { height: 100%; }
+.agents.holding .hold-screen { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: clamp(28px, 5.5svh, 72px); }
+.agents.holding .agents-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    column-gap: clamp(32px, 5vw, 84px);
+    align-items: end;
+    max-width: none;
+}
+.agents.holding h2 { font-size: clamp(2.4rem, min(4.8vw, 9svh), 7.6rem); }
+.agents.holding .agents-lead { margin: 0; max-width: 44ch; font-size: clamp(1.05rem, 1.35vw, 1.7rem); }
+.agents.holding .agents-grid { margin: 0; min-height: 0; align-items: stretch; }
+.agents.holding .agent-cases { align-content: start; }
+.agents.holding .agent-case { grid-template-rows: auto 0fr; gap: 0; transition: grid-template-rows .45s var(--ease), opacity .26s var(--ease); }
+.agents.holding .agent-case.is-active { grid-template-rows: auto 1fr; }
+.agents.holding .agent-case strong { font-size: clamp(1.38rem, 2.2vw, 3.6rem); font-weight: inherit; letter-spacing: -.025em; }
+.agents.holding .agent-case span { min-height: 0; overflow: hidden; font-size: 1rem; opacity: 0; transition: opacity .3s var(--ease); }
+.agents.holding .agent-case.is-active span { opacity: 1; }
+.agents.holding .agent-case span::before { content: ""; display: block; height: 12px; }
+.agents.holding .bezel-agent { position: static; min-height: 0; max-height: 640px; }
+.agents.holding .agent-stage { height: 100%; min-height: 0; }
+/* The rule under the open item fills as you scroll, so the held screen shows how far it has to go. */
+.holding :is(details, .agent-case) { position: relative; border-bottom-color: rgba(9, 10, 12, .11); }
+.holding :is(details, .agent-case)::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 2px;
+    background: #c03830;
+    transform: scaleX(var(--fill, 0));
+    transform-origin: left;
+    opacity: 0;
+    transition: opacity .4s var(--ease);
+}
+.holding :is(details[open], .agent-case.is-active)::after { opacity: 1; }
+@media (max-height: 780px) {
+    .holding .hold-screen { padding-block: 100px 28px; }
+    .agents.holding .hold-screen { gap: 24px; }
+    .agents.holding h2 { font-size: clamp(2.2rem, min(4.4vw, 7.6svh), 4rem); }
+    .agents.holding .agent-stage { padding: 18px; }
+    .agents.holding .agent-panel { gap: 8px; }
+    .agents.holding .prompt-card { padding-bottom: 4px; }
+    .agents.holding .proposal-card { padding: 20px 20px 18px; gap: 3px; }
+    .agents.holding .proposal-actions { margin-top: 10px; }
+}
 .instruments { interpolate-size: allow-keywords; }
 .instruments details::details-content {
     height: 0;

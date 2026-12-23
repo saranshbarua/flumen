@@ -638,6 +638,52 @@
         element.addEventListener('pointerleave', () => { over = false; });
     }
 
+    // Hold a section on screen while ordinary scrolling steps through its items, then let it go.
+    // The page keeps its own scroll speed. Phones, short windows and reduced motion keep the plain layout.
+    const roomy = matchMedia('(min-width: 821px) and (min-aspect-ratio: 4/5) and (min-height: 600px) and (prefers-reduced-motion: no-preference)');
+    function createHold(section, items, step, show) {
+        const screen = section.querySelector('.hold-screen');
+        let holding = false, current = -1, frame = 0;
+        section.style.setProperty('--steps', items.length);
+        section.style.setProperty('--step', step);
+        function update() {
+            frame = 0;
+            if (!holding) return;
+            const at = -section.getBoundingClientRect().top / (screen.clientHeight * step);
+            const next = Math.min(items.length - 1, Math.max(0, Math.floor(at)));
+            items.forEach((item, index) => item.style.setProperty('--fill', Math.min(1, Math.max(0, at - index)).toFixed(3)));
+            if (next === current) return;
+            current = next;
+            show(items[next]);
+        }
+        function measure() {
+            holding = roomy.matches;
+            section.classList.toggle('holding', holding);
+            // Large text or a narrow window can outgrow one screen. Never hold what can't be seen whole.
+            const spills = box => box && box.scrollHeight > box.clientHeight + 1;
+            if (holding && (spills(screen) || spills(section.querySelector('.agent-stage')))) {
+                holding = false;
+                section.classList.remove('holding');
+            }
+            current = -1;
+            update();
+        }
+        addEventListener('scroll', () => { frame ||= requestAnimationFrame(update); }, { passive: true });
+        addEventListener('resize', measure);
+        roomy.addEventListener('change', measure);
+        document.fonts?.ready.then(measure);
+        measure();
+        return {
+            get active() { return holding; },
+            // Choosing an item moves the page to its place, so the scroll and the screen always agree.
+            go(item) {
+                const top = section.getBoundingClientRect().top + scrollY + (items.indexOf(item) + .3) * step * screen.clientHeight;
+                if (scroll) scroll.scrollTo(top, { duration: .7 });
+                else scrollTo({ top });
+            }
+        };
+    }
+
     // Sync the app screenshots with the feature being pointed at, focused or opened.
     const instruments = $('.instruments');
     const stageSlides = [...document.querySelectorAll('.stage-slide')];
@@ -650,9 +696,18 @@
             stageSlides.forEach(slide => slide.classList.toggle('is-active', slide.dataset.slide === key));
             stageSlides[0].parentElement.dataset.tone = key;
         }
+        const hold = createHold($('#features'), rows, .32, row => {
+            row.open = true;
+            activateFeature(row);
+        });
         rows.forEach(row => {
-            onPoint(row, () => activateFeature(row));
-            row.addEventListener('focusin', () => activateFeature(row));
+            onPoint(row, () => hold.active || activateFeature(row));
+            row.addEventListener('focusin', () => hold.active || activateFeature(row));
+            row.querySelector('summary').addEventListener('click', event => {
+                if (!hold.active) return;
+                event.preventDefault();
+                hold.go(row);
+            });
             row.addEventListener('toggle', () => {
                 if (row.open) activateFeature(row);
             });
@@ -675,19 +730,24 @@
         }
         for (const panel of agentPanels) panel.classList.toggle('is-active', panel.dataset.agentPanel === tab.dataset.agentCase);
     }
+    const agentHold = agentCases.length ? createHold($('#agents'), agentCases, .4, selectCase) : null;
+    function chooseCase(tab) {
+        if (agentHold.active) agentHold.go(tab);
+        else selectCase(tab);
+    }
     agentCases.forEach((tab, index) => {
         tab.addEventListener('click', () => {
-            selectCase(tab);
+            chooseCase(tab);
             cue('click');
         });
-        onPoint(tab, () => selectCase(tab));
+        onPoint(tab, () => agentHold.active || selectCase(tab));
         tab.addEventListener('keydown', event => {
             const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
             if (!step) return;
             event.preventDefault();
             const next = agentCases.at((index + step) % agentCases.length);
-            selectCase(next);
-            next.focus();
+            chooseCase(next);
+            next.focus({ preventScroll: true });
         });
     });
 
