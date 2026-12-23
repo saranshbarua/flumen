@@ -1,6 +1,7 @@
-// One hour, drawn on the same square screen as the hero. Noise settles, the sun
-// crosses the sky in forty-five minutes, and a bridge is built over the river.
-function createHour(canvas) {
+// One block of focus and its break, drawn on the same square screen as the hero.
+// Noise settles, the sun crosses the sky, and a bridge is built over the river.
+// The scene keeps its own time from 0 to 60: the bell is at 45, whatever the clock says.
+function createScene(canvas) {
     const ctx = canvas.getContext('2d');
     const field = document.createElement('canvas');
     const ink = field.getContext('2d');
@@ -120,10 +121,12 @@ function createHour(canvas) {
             x => 30 + 14.8 * clamp(nearest(x) / half));
     }
 
-    // state: minute 0–60, open 0–1 (paper giving way), start: the mark's circle in px.
-    function draw({ minute, open = 1, start, time }) {
+    // state: minute 0–60, open 0–1 (paper giving way), start: the mark's circle in px,
+    // dawn 0–1: the sun coming back up behind the finished bridge.
+    function draw({ minute: built = 60, open = 1, start, dawn, time }) {
         if (!layout()) return;
         const t = time / 1000;
+        const minute = dawn === undefined ? built : BELL * (1 - dawn * .84);
         const dusk = smooth((minute - BELL) / 3.4);
         mixPalette(dusk);
         const settle = start ? smooth((open - .45) / .55) : 1;
@@ -138,7 +141,7 @@ function createHour(canvas) {
         const moonR = home * .5, moonX = middle + (portrait ? cols * .12 : cols * .1);
         const moonY = lerp(horizon + moonR * 1.2, horizon - rows * (portrait ? .2 : .3), rise);
         const day = clamp((horizon + home - sunY) / (home * 1.6));
-        const noise = (1 - smooth(minute / 34)) * .92;
+        const noise = dawn === undefined ? (1 - smooth(minute / 34)) * .92 : 0;
         const wide = Math.max(1, middle);
         const out = data.data;
         const flow = t * .9;
@@ -201,18 +204,18 @@ function createHour(canvas) {
                     if (mirror > 0) {
                         const sway = Math.round(Math.sin(r * .7 + flow * 2 + c * .02) * (1 + near * 2));
                         const m = mirror * cols + Math.min(cols - 1, Math.max(0, c + sway));
-                        if (cover[m] && minute > order[m]) v = lerp(v, .3, cover[m] * .5 * (1 - near) * wash);
+                        if (cover[m] && built > order[m]) v = lerp(v, .3, cover[m] * .5 * (1 - near) * wash);
                     }
                     if (n < noise * .3) v = Math.max(v, settle * noise * .3 * n / .3 * (1 - near));
                 }
-                const built = cover[i] ? minute - order[i] - (n - .5) * 1.1 : -1;
-                if (built > 0) {
-                    const fresh = clamp(1 - built / 1.7);
+                const age = cover[i] ? built - order[i] - (n - .5) * 1.1 : -1;
+                if (age > 0) {
+                    const fresh = clamp(1 - age / 1.7);
                     const sunlit = inSun && !under && dusk < .5;
                     const steel = sunlit ? .1 : .5 + .2 * (1 - Math.abs(c - middle) / wide);
                     v = lerp(v, Math.max(steel, fresh), clamp(cover[i] * 1.15));
                     // Traffic, once there is something to cross.
-                    if (dusk > .4 && r === deckRow) {
+                    if ((dusk > .4 || dawn !== undefined) && r === deckRow) {
                         const lane = (c * .013 - t * .05 + 9) % .31;
                         if (lane < .013) v = 1;
                     }
@@ -239,14 +242,48 @@ function createHour(canvas) {
     return { draw };
 }
 
-// The film and the hour share one pinned stage. Scrolling is the only control.
+// The last thing on the page: morning over the finished bridge, raised by the scroll.
+function createDawn({ reduced }) {
+    const canvas = document.querySelector('#dawn');
+    const scene = canvas && createScene(canvas);
+    if (!scene || !window.IntersectionObserver) return;
+    let visible = false, frame = 0, last = 0, light = 0;
+    function draw(now) {
+        frame = 0;
+        if (!visible || document.hidden) return;
+        const left = document.documentElement.scrollHeight - innerHeight - scrollY;
+        const target = Math.min(1, Math.max(0, 1 - left / (canvas.clientHeight * .9)));
+        if (reduced.matches) {
+            scene.draw({ dawn: 1, time: 0 });
+            return;
+        }
+        if (now - last >= 32) {
+            last = now;
+            light += (target - light) * .14;
+            scene.draw({ dawn: light, time: now });
+        }
+        request();
+    }
+    function request() {
+        if (!frame && visible && !document.hidden) frame = requestAnimationFrame(draw);
+    }
+    new IntersectionObserver(entries => {
+        visible = entries.at(-1).isIntersecting;
+        request();
+    }).observe(canvas);
+    addEventListener('resize', request);
+    document.addEventListener('visibilitychange', request);
+    reduced.addEventListener('change', request);
+}
+
+// The film and the block share one pinned stage. Scrolling is the only control.
 function createStory({ reduced, setDark, ring }) {
     const story = document.querySelector('.story');
     const stage = story?.querySelector('.story-stage');
     const film = story?.querySelector('#film');
     const reel = story?.querySelector('.film-reel');
     const canvas = story?.querySelector('#hour-canvas');
-    const scene = canvas && createHour(canvas);
+    const scene = canvas && createScene(canvas);
     if (!scene || !window.IntersectionObserver) return null;
     const clock = story.querySelector('[data-hour-clock]');
     const beats = [...story.querySelectorAll('[data-from]')];
@@ -257,7 +294,7 @@ function createStory({ reduced, setDark, ring }) {
     const smooth = x => { x = clamp(x); return x * x * (3 - 2 * x); };
     const lerp = (a, b, t) => a + (b - a) * t;
     const LENGTH = 26.36; // The film's running time in seconds.
-    const FILM = 3.9, OPEN = .95, HOUR = 4.7, REST = .35;
+    const FILM = 3.5, OPEN = .8, BLOCK = 3.1, REST = .25;
     // The circle on the film's last frame, as a share of the frame's height.
     const MARK = { x: 0, y: .4995, r: .309 };
     // On a tall screen the camera leans in on objects and backs off for words.
@@ -265,14 +302,14 @@ function createStory({ reduced, setDark, ring }) {
     let live = false, frame = 0, visible = false, screen = 1, wide = 1;
     let filmAt = 0, second = 0, lastMinute = 0, lastDraw = 0, lastKey = '';
 
-    const player = createFilm(reel, () => film.classList.add('moving'));
+    const player = createFilm(reel, reel.dataset, () => film.classList.add('moving'));
 
     function measure() {
         screen = stage.clientHeight || innerHeight;
         wide = stage.clientWidth;
-        story.style.height = `${(FILM + OPEN + HOUR + REST + 1) * screen}px`;
-        // The hour has a real address, though it shares the film's screen.
-        const anchor = document.getElementById('hour');
+        story.style.height = `${(FILM + OPEN + BLOCK + REST + 1) * screen}px`;
+        // The block has a real address, though it shares the film's screen.
+        const anchor = document.getElementById('block');
         if (anchor) anchor.style.top = `${(FILM + OPEN) * screen + 2}px`;
     }
     function cropAt(second) {
@@ -292,10 +329,11 @@ function createStory({ reduced, setDark, ring }) {
             beat.classList.toggle('on', inside);
             beat.classList.toggle('past', minute >= to);
         }
-        const total = Math.max(0, minute < 45 ? 45 - minute : 60 - minute) * 60;
-        // Whole steps of seven seconds read as a clock running, not as a slot machine.
-        const shownSeconds = Math.ceil(total / 7) * 7;
-        const seconds = minute <= 0 ? 2700 : minute >= 60 ? 0 : Math.min(shownSeconds, minute < 45 ? 2700 : 900);
+        // Twenty-five minutes of focus, then a five-minute break: the app's own defaults.
+        const total = minute < 45 ? 1500 * (1 - minute / 45) : 300 * Math.max(0, 60 - minute) / 15;
+        // Whole steps of a few seconds read as a clock running, not as a slot machine.
+        const step = minute < 45 ? 7 : 3;
+        const seconds = Math.min(Math.ceil(total / step) * step, minute < 45 ? 1500 : 300);
         clock.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
         const arrive = smooth((minute - 13.5) / 2.5), leave = smooth((minute - 19) / 3);
         const a = thought.parentElement.getBoundingClientRect();
@@ -326,7 +364,7 @@ function createStory({ reduced, setDark, ring }) {
         reel.style.transform = `translate(-50%, -50%) scale(${crop * lerp(1.12, 1, grow)})`;
         film.classList.toggle('open', at > .3 && at < FILM);
         const open = clamp((at - FILM) / OPEN);
-        const minute = clamp((at - FILM - OPEN) / HOUR) * 60;
+        const minute = clamp((at - FILM - OPEN) / BLOCK) * 60;
         const dark = open > .2;
         setDark(story, dark);
         stage.classList.toggle('night', open > .5);
@@ -355,7 +393,7 @@ function createStory({ reduced, setDark, ring }) {
     }
     // Start early and in the background: the film should be here before the reader is.
     function fetchFilm() {
-        const load = () => player.load(wide < 720 ? reel.dataset.small : reel.dataset.src);
+        const load = () => player.load(wide * Math.min(devicePixelRatio || 1, 2) > 1700 ? 'large' : 'medium');
         if (navigator.connection?.saveData && !visible) return;
         if (document.readyState === 'complete' || visible) load();
         else addEventListener('load', () => setTimeout(load, 300), { once: true });
@@ -375,7 +413,7 @@ function createStory({ reduced, setDark, ring }) {
         story.style.height = '';
         film.style.clipPath = '';
         canvas.style.visibility = 'visible';
-        clock.textContent = '60:00';
+        clock.textContent = '25:00';
         requestAnimationFrame(() => scene.draw({ minute: 40, time: 0 }));
     }
     new IntersectionObserver(entries => {
@@ -405,14 +443,24 @@ function createStory({ reduced, setDark, ring }) {
 
 // The film, drawn frame by frame. Seeking a video while the page scrolls can stall,
 // and some phones refuse it. A numbered frame is always there to draw.
-// The file is written by scripts/pack-film.py: a header, then WebP frames ordered
+// The files are written by scripts/pack-film.py: a header, then still frames ordered
 // coarse to fine, so the whole film can be scrubbed soon after it starts to arrive.
-function createFilm(canvas, onReady) {
+function createFilm(canvas, sources, onReady) {
     const ctx = canvas.getContext('2d', { alpha: false });
     const frames = [], bitmaps = new Map(), decoding = new Set();
-    const KEEP = 18;
+    let rest = [], asked = 0, movedAt = 0;
     let count = 0, target = 0, heading = 1, painted = -1, loading = false, complete = false;
 
+    // One small gray square, to ask whether this browser reads AVIF.
+    const AVIF = 'data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAASEAAAATAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAAAQAAAAEAAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAAbbWRhdAoGGAz/2wCAMgkfAAAAWAAAQAU=';
+    async function readsAvif() {
+        const image = new Image();
+        image.src = AVIF;
+        try {
+            await image.decode();
+            return image.width > 0;
+        } catch { return false; }
+    }
     async function decode(blob) {
         if (window.createImageBitmap) return createImageBitmap(blob);
         const image = new Image();
@@ -449,7 +497,7 @@ function createFilm(canvas, onReady) {
         decoding.add(n);
         decode(frames[n]).then(picture => {
             bitmaps.set(n, picture);
-            while (bitmaps.size > KEEP) {
+            while (bitmaps.size > (picture.width > 2000 ? 12 : 18)) {
                 let far = n;
                 for (const key of bitmaps.keys()) if (Math.abs(key - target) > Math.abs(far - target)) far = key;
                 bitmaps.get(far).close?.();
@@ -510,12 +558,13 @@ function createFilm(canvas, onReady) {
                 if (bytes) {
                     head = JSON.parse(new TextDecoder().decode(bytes));
                     count = head.count;
+                    rest = head.rest;
                 }
             }
             while (head && next < head.order.length) {
                 const bytes = take(head.sizes[next]);
                 if (!bytes) break;
-                frames[head.order[next++]] ??= new Blob([bytes], { type: 'image/webp' });
+                frames[head.order[next++]] ??= new Blob([bytes], { type: head.type });
             }
             update();
             if (done) break;
@@ -523,9 +572,10 @@ function createFilm(canvas, onReady) {
         if (!head || next < head.order.length) throw new Error('The film was cut short');
     }
     return {
-        async load(url) {
+        async load(size) {
             if (loading || complete) return;
             loading = true;
+            const url = await readsAvif() ? sources[size] : sources.fallback;
             for (let attempt = 0; attempt < 4 && !complete; attempt++) {
                 if (attempt) await new Promise(resolve => setTimeout(resolve, 800 * 2 ** attempt));
                 try {
@@ -537,7 +587,15 @@ function createFilm(canvas, onReady) {
         },
         show(share) {
             if (!count) return;
-            const to = Math.round(share * (count - 1));
+            const now = performance.now();
+            const at = Math.round(share * (count - 1));
+            if (at !== asked) {
+                asked = at;
+                movedAt = now;
+            }
+            // Come to rest on a whole object, never on two halfway through a fade.
+            const calm = now - movedAt > 110 ? nearest(rest, at) : -1;
+            const to = calm >= 0 && Math.abs(calm - at) < 4 ? calm : at;
             if (to !== target) heading = to > target ? 1 : -1;
             target = to;
             update();

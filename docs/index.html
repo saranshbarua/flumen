@@ -45,7 +45,7 @@
     <link rel="preload" href="./assets/vendor/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="./style.css">
     <link rel="stylesheet" href="./hour.css">
-    <noscript><style>button[data-open], button[data-sound], .revisit, #hour-canvas, .story-skip { display: none; }</style></noscript>
+    <noscript><style>button[data-open], button[data-sound], .revisit, #hour-canvas, #dawn, .story-skip { display: none; }</style></noscript>
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -225,7 +225,7 @@
         <a class="brand" href="#top"><img src="./assets/flumen-mark-dark-red.svg" width="37" height="37" alt="">Flumen</a>
         <nav aria-label="Main">
             <a href="#philosophy">Film</a>
-            <a href="#hour">The hour</a>
+            <a href="#block">One block</a>
             <a href="#features">Features</a>
             <a href="#agents">Agents</a>
             <a href="#faq">FAQ</a>
@@ -260,40 +260,36 @@
             </div>
         </section>
 
-        <section class="story" aria-label="One hour with Flumen">
-            <span id="hour" class="story-anchor"></span>
+        <section class="story" aria-label="Half an hour with Flumen">
+            <span id="block" class="story-anchor"></span>
             <div class="story-stage">
                 <a id="film" class="link" href="./assets/flumen-circles-v3.mp4" data-open="cinema" aria-label="Watch Held Still with sound (0:32)">
                     <img class="film-poster" src="./assets/film-poster.jpg" alt="" width="1600" height="900" loading="lazy">
-                    <canvas class="film-reel" width="1440" height="810" aria-hidden="true" data-src="./assets/film-frames.bin" data-small="./assets/film-frames-small.bin"></canvas>
+                    <canvas class="film-reel" width="1440" height="810" aria-hidden="true" data-large="./assets/film-2560.bin" data-medium="./assets/film-1440.bin" data-fallback="./assets/film-900.bin"></canvas>
                     <span class="film-play" aria-hidden="true"><svg><use href="#play"/></svg><span>Watch with sound</span><span class="film-time">0:32</span></span>
                 </a>
                 <canvas id="hour-canvas" aria-hidden="true"></canvas>
                 <div class="hour-face">
                     <div class="hour-clock">
-                        <h2>One hour with Flumen</h2>
-                        <p data-hour-clock aria-hidden="true">45:00</p>
+                        <h2>Half an hour with Flumen</h2>
+                        <p data-hour-clock aria-hidden="true">25:00</p>
                     </div>
                     <div class="hour-beats">
-                        <div data-from="0" data-to="11">
+                        <div data-from="0" data-to="13">
                             <h3>Choose one task.</h3>
-                            <p>Press <kbd aria-label="Option Shift P">⌥⇧P</kbd> to open Flumen from any app. Blocks start at 25 minutes. This one is set to 45.</p>
+                            <p>Press <kbd aria-label="Option Shift P">⌥⇧P</kbd> to open Flumen from any app. A block is 25 minutes unless you change it.</p>
                         </div>
-                        <div data-from="12.5" data-to="24">
+                        <div data-from="14.5" data-to="27">
                             <h3>Park the stray thought.</h3>
                             <p>Put it on the Task Shelf. It will still be there when the block ends.</p>
                         </div>
-                        <div data-from="25.5" data-to="43.5">
+                        <div data-from="28.5" data-to="43.5">
                             <h3>Stay with it.</h3>
                             <p>The time left sits in your menu bar. Everything else can wait.</p>
                         </div>
-                        <div data-from="45" data-to="55">
+                        <div data-from="45" data-to="999">
                             <h3>Stop when it rings.</h3>
-                            <p>Take fifteen minutes away from the screen.</p>
-                        </div>
-                        <div data-from="56" data-to="999">
-                            <h3>The hour is logged.</h3>
-                            <p>Reports add those 45 minutes to the project you were working on.</p>
+                            <p>Take five minutes away from the screen. The 25 you worked are already in Reports.</p>
                         </div>
                     </div>
                     <div class="hour-tools">
@@ -319,9 +315,6 @@
                 <h2>Small enough for the menu bar.</h2>
                 <div class="bezel bezel-stage">
                     <div class="feature-stage" aria-hidden="true">
-                    <div class="stage-chrome">
-                        <span class="stage-caption" data-stage-caption>Focus block · ⌥⇧P</span>
-                    </div>
                     <div class="stage-viewport">
                         <div class="stage-slide is-active" data-slide="focus">
                             <img src="./assets/main-timer.webp" width="772" height="1132" decoding="async" loading="lazy" alt="Flumen focus timer popover">
@@ -343,23 +336,23 @@
                 </div>
             </div>
             <div class="instruments">
-                <details name="instrument" data-feature="focus" data-caption="Focus block · ⌥⇧P" open>
+                <details name="instrument" data-feature="focus" open>
                     <summary>Name it and start</summary>
                     <p>Press <kbd aria-label="Option Shift P">⌥⇧P</kbd> from any app, name what you are working on, and press play. Set blocks and breaks to the minute.</p>
                 </details>
-                <details name="instrument" data-feature="shelf" data-caption="Task Shelf">
+                <details name="instrument" data-feature="shelf">
                     <summary>Keep tasks on a shelf</summary>
                     <p>Add tasks as they come to you. Give each one a project and an estimate, then pick one when you are ready.</p>
                 </details>
-                <details name="instrument" data-feature="breaks" data-caption="Long break">
+                <details name="instrument" data-feature="breaks">
                     <summary>Take the break</summary>
                     <p>When a block ends, Flumen lines up a short break, or a long one after every fourth block. The light behind the timer rises and falls at the pace of a slow breath.</p>
                 </details>
-                <details name="instrument" data-feature="reports" data-caption="Reports &amp; streaks">
+                <details name="instrument" data-feature="reports">
                     <summary>See where the week went</summary>
                     <p>See how many hours each project got, day by day, and how long you have kept your streak.</p>
                 </details>
-                <details name="instrument" data-feature="local" data-caption="Local SQLite · CSV export">
+                <details name="instrument" data-feature="local">
                     <summary>Keep everything on your Mac</summary>
                     <p>Tasks and focus logs live in a SQLite database on your disk. Export them to CSV whenever you want. There is no account and no cloud sync.</p>
                 </details>
@@ -501,6 +494,7 @@
                     <a class="link external" href="https://github.com/saranshbarua/flumen" data-event="view_source_closing_clicked">View source <svg aria-hidden="true"><use href="#arrow"/></svg></a>
                 </div>
             </div>
+            <canvas id="dawn" aria-hidden="true"></canvas>
         </section>
     </main>
     <footer class="dark">
@@ -519,7 +513,10 @@
     <dialog id="cinema" class="stage" aria-label="Held Still">
         <div class="projection">
             <button type="button" class="close" data-close aria-label="Close film" autofocus></button>
-            <video playsinline preload="none" src="./assets/flumen-circles-v3.mp4" aria-label="Held Still" aria-describedby="film-description"></video>
+            <video playsinline preload="none" aria-label="Held Still" aria-describedby="film-description">
+                <source src="./assets/flumen-circles-v3-1440.mp4" type='video/mp4; codecs="hvc1"'>
+                <source src="./assets/flumen-circles-v3.mp4" type="video/mp4">
+            </video>
             <p id="film-description" hidden>A continuous zoom through circular historical artifacts and the Moon leads into human eyes and the Flumen mark. Everything we have ever made took human focus. Claim yours.</p>
             <div class="controls">
                 <button class="playback">Play</button>

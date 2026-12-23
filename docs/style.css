@@ -827,19 +827,28 @@ details:first-child summary { margin-top: -.45em; }
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 24px 56px -18px rgba(9, 10, 12, .22);
     overflow: hidden;
 }
-.stage-chrome {
-    display: flex;
-    align-items: center;
-    padding: 12px 18px;
-    border-bottom: 1px solid rgba(255, 255, 255, .08);
-    background: #0a0b0d;
-    font-size: 12px;
-}
-.stage-caption { color: #9a9ba3; letter-spacing: -.01em; }
+/* The hero's cloth behind the app: crimson for focus, blue for the break. */
 .stage-viewport {
     position: relative;
-    height: clamp(380px, 58vh, 640px);
-    background: #000;
+    height: clamp(400px, 66vh, 720px);
+    background: radial-gradient(90% 80% at 78% 104%, #ff6a55 0%, #c02a22 34%, #4a0d0a 74%, #240504 100%);
+}
+.stage-viewport::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(90% 80% at 78% 104%, #7fb2ff 0%, #2b62d9 34%, #0c2563 74%, #050f2b 100%);
+    opacity: 0;
+    transition: opacity .5s var(--ease);
+}
+.stage-viewport[data-tone=breaks]::before { opacity: 1; }
+.stage-viewport::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(rgba(0, 0, 0, .5) 1px, transparent 1px) 0 0 / 5px 5px,
+        linear-gradient(90deg, rgba(0, 0, 0, .5) 1px, transparent 1px) 0 0 / 5px 5px;
 }
 .stage-slide {
     position: absolute;
@@ -847,16 +856,18 @@ details:first-child summary { margin-top: -.45em; }
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 16px 24px;
+    z-index: 1;
+    padding: 12px 24px;
     opacity: 0;
-    transform: translateY(8px) scale(.985);
+    transform: translateY(14px) scale(.98);
     pointer-events: none;
-    transition: opacity .36s var(--ease), transform .42s var(--ease);
+    /* The old screen leaves before the new one lands, so two never blur together. */
+    transition: opacity .14s linear, transform 0s .14s;
 }
 .stage-slide.is-active {
     opacity: 1;
     transform: none;
-    pointer-events: auto;
+    transition: opacity .3s var(--ease) .1s, transform .5s var(--ease) .1s;
 }
 .stage-slide > img {
     max-width: 100%;
@@ -864,9 +875,6 @@ details:first-child summary { margin-top: -.45em; }
     width: auto;
     height: auto;
     object-fit: contain;
-    border-radius: 16px;
-    outline: 1px solid rgba(255, 255, 255, .1);
-    outline-offset: -1px;
 }
 
 /* Agent Access chapter */
@@ -1132,9 +1140,22 @@ blockquote { font-size: clamp(1.27rem, 1.75vw, 2.85rem); line-height: 1.5; lette
 .closing {
     --size: 10.7vw;
     display: grid;
-    padding: var(--space) var(--edge) clamp(60px, 7vw, 140px);
-    row-gap: clamp(36px, 5vw, 100px);
+    padding: var(--space) var(--edge) 0;
+    row-gap: clamp(28px, 3vw, 64px);
+    background: linear-gradient(var(--ink), #000 40%);
 }
+#dawn {
+    grid-column: 1 / -1;
+    width: calc(100% + 2 * var(--edge));
+    height: min(46svh, 46vw);
+    margin-top: calc(-1 * clamp(20px, 6vw, 110px));
+    margin-inline: calc(-1 * var(--edge));
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(transparent, #000 26%);
+    mask-image: linear-gradient(transparent, #000 26%);
+}
+.closing > :not(canvas) { position: relative; z-index: 1; }
+main + footer.dark { background: #000; }
 .closing h2 { grid-column: 1 / -1; margin-left: -.035em; }
 .closing-actions { display: flex; align-items: flex-start; }
 .closing .actions { justify-content: flex-start; align-items: flex-start; }
@@ -1265,6 +1286,7 @@ footer nav { flex-wrap: wrap; }
     .fine { opacity: .8; }
     .install { font-size: .94rem; }
     .closing { --size: 17.5vw; }
+    #dawn { height: 48svh; }
     .closing h2 { white-space: normal; line-height: .96; text-wrap: balance; }
     footer nav { gap: 5px 1.2em; }
     footer img { width: 132px; height: auto; }

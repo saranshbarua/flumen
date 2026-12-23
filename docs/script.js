@@ -627,9 +627,19 @@
     if (document.documentElement.classList.contains('introducing') && intro.showModal) prelude();
     document.documentElement.classList.remove('introducing');
 
-    // Sync Inside Flumen preview stage on hover, focus, and open.
+    // Scrolling drags content under a resting cursor. Only a hand that moves counts as pointing.
+    function onPoint(element, act) {
+        let over = false;
+        element.addEventListener('pointermove', event => {
+            if (over || event.pointerType !== 'mouse' || !(event.movementX || event.movementY)) return;
+            over = true;
+            act();
+        });
+        element.addEventListener('pointerleave', () => { over = false; });
+    }
+
+    // Sync the app screenshots with the feature being pointed at, focused or opened.
     const instruments = $('.instruments');
-    const stageCaption = $('[data-stage-caption]');
     const stageSlides = [...document.querySelectorAll('.stage-slide')];
     if (instruments && stageSlides.length) {
         const rows = [...instruments.querySelectorAll('details[data-feature]')];
@@ -638,10 +648,10 @@
             const key = row.dataset.feature;
             rows.forEach(item => item.classList.toggle('is-previewing', item === row));
             stageSlides.forEach(slide => slide.classList.toggle('is-active', slide.dataset.slide === key));
-            if (stageCaption && row.dataset.caption) stageCaption.textContent = row.dataset.caption;
+            stageSlides[0].parentElement.dataset.tone = key;
         }
         rows.forEach(row => {
-            row.addEventListener('pointerenter', () => activateFeature(row));
+            onPoint(row, () => activateFeature(row));
             row.addEventListener('focusin', () => activateFeature(row));
             row.addEventListener('toggle', () => {
                 if (row.open) activateFeature(row);
@@ -670,9 +680,7 @@
             selectCase(tab);
             cue('click');
         });
-        tab.addEventListener('pointerenter', event => {
-            if (event.pointerType === 'mouse') selectCase(tab);
-        });
+        onPoint(tab, () => selectCase(tab));
         tab.addEventListener('keydown', event => {
             const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
             if (!step) return;
@@ -720,6 +728,7 @@
         });
     }
 
+    window.createDawn?.({ reduced });
     const story = window.createStory?.({
         reduced,
         ring: () => cue('bell'),

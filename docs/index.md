@@ -15,13 +15,12 @@ Flumen is a focus timer for the macOS menu bar. Give one task an uninterrupted b
 - License: Non-Commercial Share-Alike, https://github.com/saranshbarua/flumen/blob/main/LICENSE
 - Price: free for personal use
 
-## One hour with Flumen
+## Half an hour with Flumen
 
-1. Choose one task. Press Option-Shift-P to open Flumen from any app. Blocks start at 25 minutes and can be set to the minute.
+1. Choose one task. Press Option-Shift-P to open Flumen from any app. A block is 25 minutes unless you change it.
 2. Park the stray thought. Put it on the Task Shelf. It will still be there when the block ends.
 3. Stay with it. The time left sits in your menu bar. Everything else can wait.
-4. Stop when it rings. Flumen lines up a short break, or a long one after every fourth block.
-5. The hour is logged. Reports add the time to the project you were working on.
+4. Stop when it rings. Take five minutes away from the screen, or a longer break after every fourth block. The time you worked is already in Reports.
 
 Tasks can have a project and an estimate. Reports show hours by project and by day, and your streak. Tasks and focus logs live in a SQLite database on your disk, and export to CSV.
 
