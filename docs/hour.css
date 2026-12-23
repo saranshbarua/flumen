@@ -200,3 +200,28 @@ html:not(.handheld) .touch-only, html.handheld .not-touch { display: none; }
     .hour-beats h3 { font-size: 1.3rem; }
     .hour-beats p { font-size: .9rem; }
 }
+
+/* The night: features, agents, questions and maker share one river until sunrise. */
+.night { position: relative; --rule: rgba(255, 255, 255, .16); --soft: #b9bac1; }
+.river { position: absolute; z-index: 0; inset: 0; pointer-events: none; }
+#river { display: block; position: sticky; top: 0; width: 100%; height: 100vh; height: 100lvh; }
+.night > section { position: relative; }
+/* It comes out of the still minute's dark, and goes back into it before the sun. */
+.river::before, .river::after { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: 45svh; background: linear-gradient(var(--ink), transparent); }
+.river::after { inset: auto 0 0; height: 26svh; background: linear-gradient(transparent, var(--ink)); }
+.night :is(details p, .agents-lead, .agent-case span) { color: var(--soft); }
+.night :is(.instruments summary, .instruments details.is-previewing summary, .instruments details[open] summary, .agent-case) { color: var(--white); }
+.night details[open] summary::after { color: var(--red); }
+.night :is(.instruments details, .agent-cases, .agent-case, .holding details, .holding .agent-case) { border-color: var(--rule); }
+.night .holding :is(details, .agent-case)::after { background: var(--red); }
+.night .bezel { padding: 0; background: none; box-shadow: none; }
+.night .feature-stage { background: none; box-shadow: none; border-radius: 0; overflow: visible; }
+.night .stage-viewport { background: none; }
+.night .stage-viewport::before, .night .stage-viewport::after { content: none; }
+.night .stage-slide { padding: 0; }
+.night .agent-stage { background: rgba(9, 10, 12, .86); box-shadow: 0 0 0 1px rgba(255, 255, 255, .13); }
+/* Held on one screen, the app stands on the waterline. */
+.night .holding .hold-screen { padding-bottom: calc(15svh + 8px); }
+.night #features.holding .bezel-stage { margin-top: clamp(12px, 2svh, 24px); }
+/* Room for the sky to warm before the page turns to the sunrise. */
+.night .maker { padding-bottom: 34svh; }

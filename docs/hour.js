@@ -441,6 +441,269 @@ function createStory({ reduced, setDark, ring }) {
     return { get live() { return live; } };
 }
 
+// The night between the break and the morning, seen from the water. It stays behind
+// the features, the agents, the questions and the maker, and answers what is open:
+// the app lights the river, lanterns wait for their turn, a week becomes seven lamps.
+function createNight({ reduced }) {
+    const root = document.querySelector('.night');
+    const canvas = root?.querySelector('#river');
+    const ctx = canvas?.getContext('2d');
+    const field = document.createElement('canvas');
+    const ink = field.getContext('2d');
+    const seams = document.createElement('canvas');
+    const gap = seams.getContext('2d');
+    if (!ctx || !ink || !gap || !window.IntersectionObserver) return;
+    const clamp = x => x < 0 ? 0 : x > 1 ? 1 : x;
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const HORIZON = .85, TONES = 12;
+    // The hero's crimson at one end, the break's blue at the other.
+    const tones = Array.from({ length: TONES + 1 }, (_, step) => {
+        const k = step / TONES, colors = new Uint8Array(256 * 3);
+        for (let i = 0; i < 256; i++) {
+            const v = i / 255, h = v * v * v;
+            colors.set([
+                lerp(5 + 246 * v, 5 + 38 * v + 190 * h, k),
+                lerp(6 + 23 * v + 80 * h, 7 + 92 * v + 138 * h, k),
+                lerp(8 + 19 * v + 66 * h, 11 + 205 * v + 30 * h, k)
+            ], i * 3);
+        }
+        return colors;
+    });
+
+    // Seven lamps are always there. Each chapter moves and lights them: [x, light, length, blue].
+    const out = x => [x, 0, .2, 0];
+    const week = days => days.map((hours, i) => [.535 + i * .066, hours ? .95 : .16, .14 + hours * .86, 0]);
+    const CHAPTERS = {
+        focus: [out(.05), [.13, .3, .3, 0], out(.3), out(.5), out(.66), out(.8), out(.95)],
+        shelf: [out(.05), out(.13), [.56, .9, .3, 0], [.65, .7, .24, 0], [.75, .8, .34, 0], [.84, .6, .2, 0], [.93, .7, .28, 0]],
+        breaks: [out(.05), out(.13), out(.4), out(.56), [.7, .34, .8, 1], out(.84), out(.95)],
+        reports: week([.45, .8, .3, 1, .62, .12, 0]),
+        local: [out(.05), out(.13), out(.4), [.52, .95, .55, 0], out(.7), out(.84), out(.95)],
+        flow: [out(.05), out(.13), ['boat', 1, .6, 0], out(.6), out(.7), out(.84), out(.95)],
+        history: [.6, .35, 0, .9, 0, .7, 0].map((hours, i) => [.06 + i * .06, hours ? .95 : .16, .14 + hours * .86, 0]),
+        proposals: [out(.05), out(.13), [.3, .9, .5, 1], ['gate', 1, .8, 0], out(.6), out(.84), out(.95)],
+        rest: [out(.05), out(.2), out(.35), [.5, .3, .3, 0], [.66, .4, .4, 0], [.8, .3, .3, 0], out(.95)]
+    };
+    const lamps = CHAPTERS.focus.map(([x]) => ({ x, light: 0, length: .2, blue: 0 }));
+    const halo = { left: 0, right: 0, top: 0, bottom: 0, light: 0, blue: 0 };
+
+    let width = 0, height = 0, pitch = 0, cols = 0, rows = 0, horizon = 0;
+    let data, grain, spark, bridge, narrow = false;
+    let visible = false, frame = 0, last = 0, warmth = 0;
+
+    function layout() {
+        const w = canvas.clientWidth, h = canvas.clientHeight;
+        if (!w || !h) return false;
+        if (w === width && h === height) return true;
+        width = w;
+        height = h;
+        narrow = w <= 820 || w / h < .8;
+        const span = Math.min(w, h);
+        pitch = w < 720 ? Math.max(4, span / 92) : Math.max(3.5, span / 210, Math.sqrt(w * h / 90000));
+        cols = Math.ceil(w / pitch);
+        rows = Math.ceil(h / pitch);
+        horizon = Math.round(rows * HORIZON);
+        const ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(5000000 / (w * h)));
+        canvas.width = seams.width = Math.round(w * ratio);
+        canvas.height = seams.height = Math.round(h * ratio);
+        field.width = cols;
+        field.height = rows;
+        data = ink.createImageData(cols, rows);
+        const cell = pitch * ratio, seam = cell * .17;
+        gap.fillStyle = '#000';
+        for (let c = 0; c <= cols; c++) gap.fillRect(c * cell - seam / 2, 0, seam, seams.height);
+        for (let r = 0; r <= rows; r++) gap.fillRect(0, r * cell - seam / 2, seams.width, seam);
+        let seed = 211;
+        const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+        grain = new Float32Array(cols * rows);
+        spark = new Float32Array(cols * rows);
+        for (let i = 0; i < grain.length; i++) {
+            grain[i] = random();
+            spark[i] = random() * 6.283;
+        }
+        // The finished bridge, a long way upstream now.
+        bridge = new Float32Array(cols * rows);
+        const middle = cols * (narrow ? .5 : .735), half = cols * (narrow ? .2 : .1), tall = rows * (narrow ? .05 : .082);
+        const deck = horizon - 3;
+        const mark = (x, y, v) => {
+            x = Math.round(x);
+            y = Math.round(y);
+            if (x >= 0 && x < cols && y >= 0 && y < rows) bridge[y * cols + x] = Math.max(bridge[y * cols + x], v);
+        };
+        for (let x = middle - half * 2; x <= middle + half * 2; x++) {
+            const u = Math.abs(x - middle) / half;
+            const y = u <= 1 ? deck - tall * (.12 + .88 * u * u) : deck - tall * Math.max(0, 2 - u) ** 1.2;
+            mark(x, deck, .8);
+            mark(x, y, .8);
+            if (Math.round(x - middle) % 4 === 0) for (let s = y; s < deck; s++) mark(x, s, .32);
+        }
+        for (const side of [-1, 1]) for (let y = deck - tall - 1; y < horizon; y++) {
+            mark(middle + side * half, y, 1);
+            mark(middle + side * half + 1, y, 1);
+        }
+        return true;
+    }
+
+    // What the reader is looking at decides what the river does.
+    function read() {
+        const line = innerHeight * .5;
+        const section = [...root.querySelectorAll(':scope > section')].findLast(item => item.getBoundingClientRect().top < line);
+        const inside = root.getBoundingClientRect();
+        const through = clamp((line - inside.top) / inside.height);
+        let chapter = 'rest', stage = null, fill = 0;
+        if (!section || section.id === 'features') {
+            chapter = root.querySelector('.stage-viewport').dataset.tone || 'focus';
+            stage = root.querySelector('.stage-slide.is-active > img');
+        } else if (section.id === 'agents') {
+            const tab = section.querySelector('.agent-case.is-active');
+            chapter = tab.dataset.agentCase;
+            fill = Number(tab.style.getPropertyValue('--fill')) || 0;
+            stage = section.querySelector('.agent-stage');
+        }
+        return { chapter, stage, fill, through };
+    }
+
+    function draw(time, ease) {
+        if (!layout()) return;
+        const t = time / 1000;
+        const { chapter, stage, fill, through } = read();
+        const boat = lerp(.02, .4, fill);
+        CHAPTERS[chapter].forEach(([x, light, length, blue], i) => {
+            const lamp = lamps[i];
+            const at = x === 'boat' ? boat : x === 'gate' ? .43 : x;
+            // A lamp that is out can move unseen. A lit one drifts.
+            lamp.x = lamp.light < .03 ? at : lerp(lamp.x, at, ease * .8);
+            const pulse = x === 'gate' ? .72 + .28 * Math.sin(t * 2.6) : 1;
+            lamp.light = lerp(lamp.light, light * pulse, ease);
+            lamp.length = lerp(lamp.length, length, ease);
+            lamp.blue = lerp(lamp.blue, blue, ease);
+        });
+        warmth = lerp(warmth, clamp((through - .62) / .38), ease);
+        const box = stage?.getBoundingClientRect();
+        const on = box && box.bottom > 0 && box.top < height;
+        const breath = chapter === 'breaks' ? .72 + .28 * Math.sin(t * .97) : 1;
+        halo.light = lerp(halo.light, on ? (chapter in { flow: 1, history: 1, proposals: 1 } ? .3 : .62) * breath : 0, ease);
+        halo.blue = lerp(halo.blue, chapter === 'breaks' ? 1 : 0, ease);
+        if (on) {
+            // The screenshots carry a clear margin of their own.
+            const margin = stage.localName === 'img' ? box.width * .03 : 0;
+            halo.left = (box.left + margin) / pitch;
+            halo.right = (box.right - margin) / pitch;
+            halo.top = (box.top + margin) / pitch;
+            halo.bottom = (box.bottom - margin) / pitch;
+        }
+        const haloX = (halo.left + halo.right) / 2, haloHalf = (halo.right - halo.left) / 2;
+        const reach = Math.min(rows, cols) * .16;
+        // On a narrow screen words pass over the water, so it stays quieter there.
+        const calm = narrow ? .42 : 1;
+        const pixels = data.data, flow = t * .8, deepest = rows - horizon;
+        const night = 1 - warmth;
+        for (let r = 0, i = 0; r < rows; r++) {
+            const shore = r >= horizon;
+            const near = clamp((r - horizon) / deepest);
+            const ripple = 1.55 / (.16 + near);
+            const sky = r / horizon;
+            const low = sky ** 7;
+            for (let c = 0; c < cols; c++, i++) {
+                const n = grain[i], p = i * 4;
+                let v, hue;
+                if (!shore) {
+                    const cold = night * (.035 + .1 * low), dawn = warmth * (.05 * sky + .5 * low * (1 - .5 * Math.abs(c / cols - .5)));
+                    v = cold + dawn;
+                    hue = cold;
+                    if (halo.light > .01) {
+                        const dx = Math.max(halo.left - c, 0, c - halo.right), dy = Math.max(halo.top - r, 0, r - halo.bottom);
+                        const d = Math.sqrt(dx * dx + dy * dy) / reach;
+                        if (d < 3) {
+                            const glow = halo.light * Math.exp(-d * 1.5) * (.9 + .1 * Math.sin(r * .16 - t * .7 + c * .03)) * (1 - d / 3);
+                            v += glow;
+                            hue += glow * halo.blue;
+                        }
+                    }
+                    if (n > .9976 && sky < .9) {
+                        const star = night * (.24 + .3 * (.5 + .5 * Math.sin(t * (1 + n * 3) + spark[i])));
+                        v += star;
+                        hue += star;
+                    }
+                    if (bridge[i]) {
+                        const steel = bridge[i] * (.34 + .1 * warmth);
+                        if (steel > v) {
+                            v = steel;
+                            hue = steel * night;
+                        }
+                    }
+                    for (const lamp of lamps) {
+                        if (lamp.light < .03 || r < horizon - 7) continue;
+                        const dx = c - lamp.x * cols, dy = r - (horizon - 2 + Math.sin(t * .9 + lamp.x * 40) * .5);
+                        const d = dx * dx + dy * dy;
+                        const light = lamp.light * (d < 1.7 ? 1 : .5 / (1 + d * .3)) * (narrow ? .7 : 1);
+                        v += light;
+                        hue += light * lamp.blue;
+                    }
+                } else {
+                    const wash = .5 + .5 * Math.sin(r * ripple * .5 + Math.sin(c * .052 + flow * .7) * 1.9 + Math.sin(c * .021 - flow * .5 + r * .1) * 2.4 - flow * 1.6);
+                    const wet = wash * wash;
+                    const cold = night * (.035 + .13 * wet) * (1 - .5 * near), dawn = warmth * (.05 + .36 * wet) * (1 - .6 * near);
+                    v = cold + dawn;
+                    hue = cold;
+                    if (halo.light > .01) {
+                        const u = Math.abs(c - haloX) / (haloHalf * (.8 + near * .7));
+                        const light = halo.light * calm * clamp(1.2 - u) * wet * (1.1 - .6 * near);
+                        v += light;
+                        hue += light * halo.blue;
+                    }
+                    for (const lamp of lamps) {
+                        if (lamp.light < .03 || near > lamp.length) continue;
+                        const sway = Math.sin(r * .9 + flow * 2.2 + lamp.x * 30) * (.4 + near * 1.6);
+                        const u = Math.abs(c - lamp.x * cols + sway) / (1.3 + near * 3.2);
+                        if (u > 1.2) continue;
+                        const light = lamp.light * calm * (1.2 - u) * (.3 + .7 * wet) * (1 - .55 * near / lamp.length);
+                        v += light;
+                        hue += light * lamp.blue;
+                    }
+                }
+                const colors = tones[Math.round(TONES * clamp(hue / v))];
+                const k = Math.min(255, v * 255 | 0) * 3;
+                pixels[p] = colors[k];
+                pixels[p + 1] = colors[k + 1];
+                pixels[p + 2] = colors[k + 2];
+                pixels[p + 3] = 255;
+            }
+        }
+        ink.putImageData(data, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+        const scale = canvas.width / width * pitch;
+        ctx.drawImage(field, 0, 0, cols * scale, rows * scale);
+        ctx.drawImage(seams, 0, 0);
+    }
+    function tick(now) {
+        frame = 0;
+        if (!visible || document.hidden) return;
+        if (reduced.matches) {
+            draw(0, 1);
+            return;
+        }
+        if (now - last >= 32) {
+            // The same pace on a slow machine as on a fast one.
+            draw(now, 1 - Math.exp(-Math.min(200, now - last) / 260));
+            last = now;
+        }
+        request();
+    }
+    function request() {
+        if (!frame && visible && !document.hidden) frame = requestAnimationFrame(tick);
+    }
+    new IntersectionObserver(entries => {
+        visible = entries.at(-1).isIntersecting;
+        request();
+    }).observe(root);
+    // Without motion the river is a still picture, redrawn only when the page has moved.
+    addEventListener('scroll', request, { passive: true });
+    addEventListener('resize', request);
+    document.addEventListener('visibilitychange', request);
+    reduced.addEventListener('change', request);
+}
+
 // The film, drawn frame by frame. Seeking a video while the page scrolls can stall,
 // and some phones refuse it. A numbered frame is always there to draw.
 // The files are written by scripts/pack-film.py: a header, then still frames ordered

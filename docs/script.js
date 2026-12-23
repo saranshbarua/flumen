@@ -789,6 +789,7 @@
     }
 
     window.createDawn?.({ reduced });
+    window.createNight?.({ reduced });
     const story = window.createStory?.({
         reduced,
         ring: () => cue('bell'),
