@@ -43,7 +43,8 @@
     <link rel="alternate" type="text/markdown" href="/index.md" title="Markdown">
     <link rel="preload" href="./assets/vendor/instrument-sans.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="./style.css">
-    <noscript><style>button[data-open], button[data-sound], .revisit { display: none; }</style></noscript>
+    <link rel="stylesheet" href="./hour.css">
+    <noscript><style>button[data-open], button[data-sound], .revisit, #hour-canvas, .try-bezel, .try-list, .story-skip { display: none; }</style></noscript>
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -215,7 +216,8 @@
         <a class="brand" href="#top"><img src="./assets/flumen-mark-dark-red.svg" width="37" height="37" alt="">Flumen</a>
         <nav aria-label="Main">
             <a href="#philosophy">Film</a>
-            <a href="#features">Session</a>
+            <a href="#hour">The hour</a>
+            <a href="#features">Try it</a>
             <a href="#agents">Agents</a>
             <a href="#faq">FAQ</a>
         </nav>
@@ -236,7 +238,8 @@
                         </a>
                         <p class="fine">Free for personal use <a href="#faq">Install notes</a></p>
                     </div>
-                    <a class="link external" href="https://github.com/saranshbarua/flumen" data-event="view_source_hero_clicked">View Source <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+                    <button type="button" class="link touch-only" data-open="stillness">Try one still minute <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+                    <a class="link external not-touch" href="https://github.com/saranshbarua/flumen" data-event="view_source_hero_clicked">View Source <svg aria-hidden="true"><use href="#arrow"/></svg></a>
                 </div>
             </div>
         </section>
@@ -248,68 +251,106 @@
             </div>
         </section>
 
-        <section class="reel">
-            <div class="bezel bezel-film">
-                <a id="film" class="link" href="./assets/flumen-circles-v3.mp4" data-open="cinema" aria-label="Watch Held Still (0:32)">
+        <section class="story" aria-label="One hour with Flumen">
+            <span id="hour" class="story-anchor"></span>
+            <div class="story-stage">
+                <a id="film" class="link" href="./assets/flumen-circles-v3.mp4" data-open="cinema" aria-label="Watch Held Still with sound (0:32)">
                     <img class="film-poster" src="./assets/film-poster.jpg" alt="" width="1600" height="900" loading="lazy">
-                    <span class="film-play" aria-hidden="true"><svg><use href="#play"/></svg></span>
-                    <span class="film-meta" aria-hidden="true">
-                        <span>Held Still</span>
-                        <span>0:32</span>
-                    </span>
+                    <video class="film-reel" muted playsinline preload="none" tabindex="-1" aria-hidden="true" data-src="./assets/film-scroll.mp4" data-small="./assets/film-scroll-small.mp4"></video>
+                    <span class="film-play" aria-hidden="true"><svg><use href="#play"/></svg><span>Watch with sound</span><span class="film-time">0:32</span></span>
                 </a>
+                <canvas id="hour-canvas" aria-hidden="true"></canvas>
+                <div class="hour-face">
+                    <div class="hour-clock">
+                        <h2>One hour with Flumen</h2>
+                        <p data-hour-clock aria-hidden="true">45:00</p>
+                    </div>
+                    <div class="hour-beats">
+                        <div data-from="0" data-to="11">
+                            <h3>Pick one task. Start the clock.</h3>
+                            <p>Press <kbd aria-label="Option Shift P">⌥⇧P</kbd> from any app and name the work. Flumen stays in the menu bar, so your screen stays yours.</p>
+                        </div>
+                        <div data-from="12.5" data-to="24">
+                            <h3>A stray thought turns up.</h3>
+                            <p>Drop it on the Task Shelf and go back to what you were making.</p>
+                        </div>
+                        <div data-from="25.5" data-to="43.5">
+                            <h3>Then you just keep going.</h3>
+                            <p>Not much happens on screen. That is the idea.</p>
+                        </div>
+                        <div data-from="45" data-to="55">
+                            <h3>The bell rings.</h3>
+                            <p>Flumen moves you into a break. Look at something far away.</p>
+                        </div>
+                        <div data-from="56" data-to="999">
+                            <h3>That was one hour.</h3>
+                            <p>There is a bridge here now.</p>
+                        </div>
+                    </div>
+                    <div class="hour-tools">
+                        <span class="shelf-pill"><span>Task Shelf</span><b><i>0</i><i>1</i></b></span>
+                        <button type="button" data-sound aria-label="Site sound" aria-pressed="true"><svg aria-hidden="true"><use href="#wave"/></svg>Sound <span>on</span></button>
+                        <a class="link story-skip" href="#stillness-minute">Skip <svg aria-hidden="true"><use href="#arrow"/></svg></a>
+                    </div>
+                </div>
+                <p class="thought" aria-hidden="true"><span>A thought</span>Didn’t I need to renew my passport?</p>
             </div>
         </section>
 
-        <section id="features" class="split">
-            <div class="features-lead">
-                <h2>One hour with Flumen</h2>
-                <div class="bezel bezel-stage">
-                    <div class="feature-stage" aria-hidden="true">
-                    <div class="stage-chrome">
-                        <span class="stage-caption" data-stage-caption>Focus block · ⌥⇧P</span>
-                    </div>
-                    <div class="stage-viewport">
-                        <div class="stage-slide is-active" data-slide="focus">
-                            <img src="./assets/main-timer.webp" width="772" height="1132" decoding="async" loading="lazy" alt="Flumen focus timer popover">
-                        </div>
-                        <div class="stage-slide" data-slide="shelf">
-                            <img src="./assets/task-shelf.webp" width="772" height="1132" decoding="async" loading="lazy" alt="Flumen Task Shelf popover">
-                        </div>
-                        <div class="stage-slide" data-slide="breaks">
-                            <img src="./assets/long-break.webp" width="772" height="1132" decoding="async" loading="lazy" alt="Flumen guided break popover">
-                        </div>
-                        <div class="stage-slide" data-slide="reports">
-                            <img src="./assets/analytics-report-1.webp" width="772" height="1132" decoding="async" loading="lazy" alt="Flumen Reports popover">
-                        </div>
-                        <div class="stage-slide" data-slide="local">
-                            <img src="./assets/settings.webp" width="772" height="1132" decoding="async" loading="lazy" alt="Flumen Settings popover">
-                        </div>
-                    </div>
-                </div>
-                </div>
+        <section id="stillness-minute" class="still dark" aria-labelledby="still-question">
+            <h2 id="still-question">That hour took you a few seconds. Now give one real minute to nothing else.</h2>
+            <button type="button" class="breath" data-open="stillness" aria-label="Start a one-minute stillness timer">
+                <span>1:00</span>
+            </button>
+            <button class="link" data-open="stillness">Try a minute of stillness <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+        </section>
+
+        <section id="features" class="try" aria-labelledby="try-heading">
+            <div class="try-copy">
+                <h2 id="try-heading">Go on, use it.</h2>
+                <p class="try-lead">This is the timer, running on this page. Name something, press play, and go and do it. The tab keeps the time.</p>
+                <ul class="try-list">
+                    <li><button type="button" data-try="timer" aria-pressed="true"><strong>Run a focus block</strong><span>Drag the ring if you would rather not wait 25 minutes to hear the bell.</span></button></li>
+                    <li><button type="button" data-try="shelf" aria-pressed="false"><strong>Park a stray idea</strong><span>Put it on the Task Shelf with a project tag, then get back to work.</span></button></li>
+                    <li><button type="button" data-try="reports" aria-pressed="false"><strong>See where the time went</strong><span>Hours by project. No scoreboards, no badges.</span></button></li>
+                </ul>
+                <p class="try-note">Nothing you type here leaves the page. In the app, tasks and focus logs live in a local SQLite database you can export to CSV. No account, no cloud sync.</p>
             </div>
-            <div class="instruments">
-                <details name="instrument" data-feature="focus" data-caption="Focus block · ⌥⇧P" open>
-                    <summary>Pick one task, start the clock</summary>
-                    <p>Press <kbd aria-label="Option Shift P">⌥⇧P</kbd> from any app, name what you are working on, and start a block. Flumen stays in the menu bar so your screen stays yours.</p>
-                </details>
-                <details name="instrument" data-feature="shelf" data-caption="Task Shelf">
-                    <summary>Park stray ideas on the shelf</summary>
-                    <p>Another thought will show up ten minutes in. Drop it on the Task Shelf with a project tag and get back to the work in front of you.</p>
-                </details>
-                <details name="instrument" data-feature="breaks" data-caption="Guided break">
-                    <summary>Rest when the bell rings</summary>
-                    <p>When a block ends, Flumen moves into a short or long break automatically. Step away from the screen without negotiating with yourself.</p>
-                </details>
-                <details name="instrument" data-feature="reports" data-caption="Reports &amp; streaks">
-                    <summary>See where the week went</summary>
-                    <p>Review how many hours each project actually got and which days you kept your streak. No scoreboards or gamified badges.</p>
-                </details>
-                <details name="instrument" data-feature="local" data-caption="Local SQLite · CSV export">
-                    <summary>Keep everything on your Mac</summary>
-                    <p>Tasks and focus logs live in a local SQLite database you can export to CSV anytime. No account, no cloud sync.</p>
-                </details>
+            <div class="bezel try-bezel">
+                <div class="desk" id="desk">
+                    <div class="menubar">
+                        <button type="button" class="menubar-item" aria-expanded="true" aria-controls="panel" aria-label="Show or hide the Flumen panel"><img src="./assets/flumen-mark-dark-red.svg" width="16" height="16" alt=""><span data-menubar-time>25:00</span></button>
+                        <span class="menubar-clock" data-wall-clock></span>
+                    </div>
+                    <div class="panel" id="panel" data-view="timer" role="group" aria-label="Flumen timer">
+                        <div class="view view-timer">
+                            <button type="button" class="round" data-try="reports" aria-label="Open reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20v-6m6 6V4m6 16v-9"/></svg></button>
+                            <button type="button" class="round" data-try="shelf" aria-label="Open the Task Shelf"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></button>
+                            <div class="ring" role="slider" tabindex="0" aria-label="Time remaining" aria-valuemin="0" aria-valuemax="1500" aria-valuenow="1500" aria-valuetext="25 minutes left">
+                                <svg viewBox="0 0 270 270" aria-hidden="true"><circle cx="135" cy="135" r="125"/><circle class="arc" cx="135" cy="135" r="125" pathLength="1"/><circle class="knob" cx="135" cy="10" r="7"/></svg>
+                                <div class="face"><span class="digits" data-digits>25:00</span><span class="mode">Focus</span></div>
+                            </div>
+                            <div class="task"><input id="try-task" type="text" maxlength="40" autocomplete="off" placeholder="What are you working on?" aria-label="What are you working on?"><span class="tag" data-active-tag hidden></span></div>
+                            <div class="keys">
+                                <button type="button" data-key="reset" aria-label="Reset timer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5"/></svg></button>
+                                <button type="button" data-key="play" aria-label="Start timer"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M6 3l14 9-14 9Z"/><path class="i-pause" d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+                                <button type="button" data-key="skip" aria-label="Skip session"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l10 8L5 20V4zM19 5v14"/></svg></button>
+                            </div>
+                            <div class="cycle" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                        </div>
+                        <div class="view view-shelf" hidden>
+                            <div class="view-head"><h3>Tasks</h3><button type="button" class="round" data-try="timer" aria-label="Back to the timer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+                            <form class="add"><input id="try-new" type="text" maxlength="40" autocomplete="off" placeholder="Task name..." aria-label="Task name"><div><input id="try-tag" type="text" maxlength="20" autocomplete="off" placeholder="Project tag (optional)" aria-label="Project tag, optional"><button type="submit">Add</button></div></form>
+                            <ul class="tasks"></ul>
+                        </div>
+                        <div class="view view-reports" hidden>
+                            <div class="view-head"><h3>Reports</h3><button type="button" class="round" data-try="timer" aria-label="Back to the timer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+                            <p class="total"><strong data-total>0m</strong> focused on this visit</p>
+                            <ul class="mix"></ul>
+                        </div>
+                    </div>
+                    <p class="desk-status" role="status"></p>
+                </div>
             </div>
         </section>
 
@@ -415,14 +456,6 @@
             </div>
         </section>
 
-        <section class="still" aria-labelledby="still-question">
-            <h2 id="still-question">Give one minute to nothing else.</h2>
-            <button type="button" class="breath" data-open="stillness" aria-label="Start a one-minute stillness timer">
-                <span>1:00</span>
-            </button>
-            <button class="link" data-open="stillness">Try a minute of stillness <svg aria-hidden="true"><use href="#arrow"/></svg></button>
-        </section>
-
         <section id="faq" class="split">
             <h2>FAQ</h2>
             <div>
@@ -502,6 +535,7 @@
         </nav>
     </footer>
 
+    <p class="toast" role="status"></p>
     <dialog id="cinema" class="stage" aria-label="Held Still">
         <div class="projection">
             <button type="button" class="close" data-close aria-label="Close film" autofocus></button>
@@ -555,6 +589,8 @@
     </dialog>
     <script defer src="./assets/vendor/lenis.min.js"></script>
     <script defer src="./halftone.js"></script>
+    <script defer src="./hour.js"></script>
+    <script defer src="./timer.js"></script>
     <script defer src="./script.js"></script>
 </body>
 </html>

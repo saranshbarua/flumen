@@ -128,13 +128,13 @@
             }));
         };
 
-        const titleNodes = new Set(document.querySelectorAll('#philosophy > h2, .features-lead > h2, #agents-heading, #still-question, #faq > h2, .byline > h2, .closing > h2'));
-        const proseNodes = new Set(document.querySelectorAll('#philosophy .philosophy-copy p, .agents-lead, .maker blockquote p'));
+        const titleNodes = new Set(document.querySelectorAll('#philosophy > h2, .try-copy > h2, #agents-heading, #still-question, #faq > h2, .byline > h2, .closing > h2'));
+        const proseNodes = new Set(document.querySelectorAll('#philosophy .philosophy-copy p, .try-lead, .agents-lead, .maker blockquote p'));
         const metaNodes = new Set(document.querySelectorAll('.eyebrow, .still .breath, .still .link, .byline > .social, .maker .support, .closing-actions'));
         const trackedProse = [];
 
         // Batch all geometry reads before mutating the DOM to prevent layout thrashing.
-        const candidates = [...document.querySelectorAll('#philosophy > h2, #philosophy .philosophy-copy p, .reel > *, .features-lead > h2, .bezel-stage, .instruments details, .eyebrow, #agents-heading, .agents-lead, .agent-case, .bezel-agent, #still-question, .still .breath, .still .link, #faq > h2, #faq details, .byline > h2, .byline > .social, .maker blockquote p, .maker .support, .closing > h2, .closing-actions')];
+        const candidates = [...document.querySelectorAll('#philosophy > h2, #philosophy .philosophy-copy p, .try-copy > h2, .try-lead, .try-list li, .try-bezel, .eyebrow, #agents-heading, .agents-lead, .agent-case, .bezel-agent, #still-question, .still .breath, .still .link, #faq > h2, #faq details, .byline > h2, .byline > .social, .maker blockquote p, .maker .support, .closing > h2, .closing-actions')];
         const initReveals = () => {
             const belowFold = candidates.filter(node => node.getBoundingClientRect().top >= innerHeight);
 
@@ -227,7 +227,7 @@
     }
     function prepareAudio(name) {
         if (!enabled || !window.AudioContext || document.hidden) return;
-        if (name === 'message' && audio?.state !== 'running') return;
+        if ((name === 'message' || name === 'bell') && audio?.state !== 'running') return;
         try { audio ??= new AudioContext(); } catch { return; }
         if (audio.state === 'suspended' && name !== 'message') audio.resume().catch(() => {});
         return true;
@@ -250,7 +250,12 @@
             tone.start(start);
             tone.stop(start + attack + decay);
         }
-        if (name === 'open') {
+        if (name === 'bell') {
+            // One struck bowl: a fundamental, two slightly sharp partials, a long tail.
+            note(392, .06, .004, 2.6);
+            note(787, .026, .004, 1.7);
+            note(1181, .012, .003, .9);
+        } else if (name === 'open') {
             // A soft fifth opens into air, resolving just as the light fills the screen.
             note(196, .038, .32, .93);
             note(293.66, .033, .49, .79);
@@ -309,12 +314,54 @@
     for (const button of document.querySelectorAll('[data-close]')) {
         button.addEventListener('click', () => button.closest('dialog').close());
     }
+    // Flumen is a Mac app. On a phone or tablet, hand the link over instead of a ZIP.
+    const handheld = matchMedia('(hover: none) and (pointer: coarse)').matches;
+    if (handheld) {
+        document.documentElement.classList.add('handheld');
+        for (const link of document.querySelectorAll('[data-download]')) {
+            const label = [...link.childNodes].findLast(node => node.nodeType === 3 && node.textContent.trim())
+                || link.querySelector('.still-label');
+            const text = link.dataset.download === 'header' ? 'Send to Mac' : 'Send to my Mac';
+            if (label) label.textContent = ` ${text} `;
+            link.setAttribute('aria-label', text);
+        }
+    }
+    const toast = $('.toast');
+    let toastTimer;
+    function say(text) {
+        clearTimeout(toastTimer);
+        toast.textContent = text;
+        toast.classList.add('show');
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 4200);
+    }
+    async function sendToMac() {
+        const url = 'https://useflumen.com/';
+        if (navigator.share) {
+            try {
+                await navigator.share({ title: 'Flumen, a focus timer for Mac', url });
+                return;
+            } catch (error) {
+                if (error.name === 'AbortError') return;
+            }
+        }
+        try {
+            await navigator.clipboard.writeText(url);
+            say('Link copied. Paste it somewhere your Mac can see.');
+        } catch { say('Open useflumen.com on your Mac.'); }
+    }
     let downloadSource = 'unknown';
     for (const link of document.querySelectorAll('[data-download]')) {
         link.addEventListener('click', event => {
             const placement = /^(header|hero|guide|closing)$/.test(link.dataset.download)
                 ? link.dataset.download
                 : 'other';
+            if (handheld) {
+                event.preventDefault();
+                track('send_to_mac_clicked', { placement });
+                if (stillness.open) stillness.close();
+                sendToMac();
+                return;
+            }
             downloadSource = placement;
             track(`download_${placement}_clicked`, { placement });
             if (!install.showModal) {
@@ -537,32 +584,6 @@
     if (document.documentElement.classList.contains('introducing') && intro.showModal) prelude();
     document.documentElement.classList.remove('introducing');
 
-    // Sync Inside Flumen preview stage on hover, focus, and open.
-    const instruments = $('.instruments');
-    const stageCaption = $('[data-stage-caption]');
-    const stageSlides = [...document.querySelectorAll('.stage-slide')];
-    if (instruments && stageSlides.length) {
-        const rows = [...instruments.querySelectorAll('details[data-feature]')];
-        function activateFeature(row) {
-            if (!row) return;
-            const key = row.dataset.feature;
-            rows.forEach(item => item.classList.toggle('is-previewing', item === row));
-            stageSlides.forEach(slide => slide.classList.toggle('is-active', slide.dataset.slide === key));
-            if (stageCaption && row.dataset.caption) stageCaption.textContent = row.dataset.caption;
-        }
-        rows.forEach(row => {
-            row.addEventListener('pointerenter', () => activateFeature(row));
-            row.addEventListener('focusin', () => activateFeature(row));
-            row.addEventListener('toggle', () => {
-                if (row.open) activateFeature(row);
-            });
-        });
-        instruments.addEventListener('pointerleave', () => {
-            const current = rows.find(item => item.open) || rows[0];
-            activateFeature(current);
-        });
-    }
-
     // Interactive Agent Access scenarios and proposal buttons.
     const agentCases = [...document.querySelectorAll('[data-agent-case]')];
     const agentPanels = [...document.querySelectorAll('[data-agent-panel]')];
@@ -611,6 +632,7 @@
 
     // Context-aware Fluid Island header via IntersectionObserver (zero scroll listeners).
     const siteHeader = $('header.dark');
+    let setDark = () => {};
     const heroSection = $('.hero');
     const darkSections = [...document.querySelectorAll('main > .dark, footer.dark')];
     if (siteHeader && heroSection && 'IntersectionObserver' in window) {
@@ -634,10 +656,23 @@
             }
             syncIsland();
         }, { rootMargin: '-32px 0px -92% 0px' });
+        // The story changes from paper to night while it is pinned, so it reports for itself.
+        setDark = (section, dark) => {
+            if (dark === activeDark.has(section)) return;
+            activeDark[dark ? 'add' : 'delete'](section);
+            syncIsland();
+        };
         darkSections.forEach(section => {
             if (section !== heroSection) darkObserver.observe(section);
         });
     }
+
+    const story = window.createStory?.({
+        reduced,
+        ring: () => cue('bell'),
+        setDark: (section, dark) => setDark(section, dark)
+    });
+    window.createTimer?.({ cue, track });
 
     // Play the supplied film on demand. Keep the controls outside its frame.
     const video = cinema.querySelector('video');
@@ -712,6 +747,8 @@
         if (opening || cinema.open) return;
         opening = true;
         quiet();
+        // The pinned film already fills the page. Go straight to the version with sound.
+        if (story?.live) return beginFilm();
         if (video.preload === 'none') video.preload = 'auto';
         scroll?.stop();
         document.documentElement.classList.add('holding-film');
