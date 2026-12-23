@@ -1,39 +1,37 @@
 ---
-title: Flumen — Focus Timer for Mac
-description: A macOS menu bar focus timer with single-task focus, project analytics, and guided breaks. Free for personal use.
+title: Flumen, a focus timer for Mac
+description: One task, one block of time, one bell. A focus timer for the Mac menu bar. Free for personal use.
 image: https://useflumen.com/assets/og-image-1200x630.png
 ---
 
 # Flumen
 
-Flumen is a local-first focus timer for the macOS menu bar. Give one task an uninterrupted block of time, take guided breaks, and review your work by project. Free for personal use. No account.
+Flumen is a focus timer for the macOS menu bar. Give one task an uninterrupted block of time, rest when the bell rings, and see where the week went. Free for personal use. No account.
 
 - Site: https://useflumen.com/
 - Download: https://github.com/saranshbarua/flumen/releases/latest/download/Flumen_macOS_Universal.zip
 - Source: https://github.com/saranshbarua/flumen
-- Requires: macOS 13 or later
-- License: Non-Commercial Share-Alike — https://github.com/saranshbarua/flumen/blob/main/LICENSE
+- Requires: macOS 13 or later, Apple silicon or Intel
+- License: Non-Commercial Share-Alike, https://github.com/saranshbarua/flumen/blob/main/LICENSE
 - Price: free for personal use
 
 ## One hour with Flumen
 
-Pick one task and start the clock. Press Option-Shift-P from any app, name what you are working on, and start a block. Flumen stays in the menu bar.
+1. Choose one task. Press Option-Shift-P to open Flumen from any app. Blocks start at 25 minutes and can be set to the minute.
+2. Park the stray thought. Put it on the Task Shelf. It will still be there when the block ends.
+3. Stay with it. The time left sits in your menu bar. Everything else can wait.
+4. Stop when it rings. Flumen lines up a short break, or a long one after every fourth block.
+5. The hour is logged. Reports add the time to the project you were working on.
 
-Park stray ideas on the Task Shelf. Drop a thought there with a project tag and get back to the work in front of you.
-
-Rest when the bell rings. When a block ends, Flumen moves into a short or long break automatically.
-
-See where the week went. Review how many hours each project actually got and which days you kept your streak.
-
-Keep everything on your Mac. Tasks and focus logs live in a local SQLite database you can export to CSV. No cloud sync.
+Tasks can have a project and an estimate. Reports show hours by project and by day, and your streak. Tasks and focus logs live in a SQLite database on your disk, and export to CSV.
 
 ## Agent Access
 
-Connect Cursor, Claude Code, or Codex locally over MCP. Agent Access is off by default, and every change asks for approval before it is applied.
+Cursor, Claude Code and Codex can connect to Flumen on your Mac over MCP. Access is off until you turn it on, and by default every change waits for your approval.
 
-- Start a focus block or park a task without leaving the editor.
-- Ask how many hours a project got, or how long similar tasks usually take. The agent reads local logs.
-- Writes such as adding a task, logging time, or changing the timer are proposals. Nothing changes until you approve.
+- Start a block or add a task without leaving the editor.
+- Ask how many hours a project got, or how long similar tasks took. The agent reads the log on your Mac.
+- When an agent wants to add a task, log time or start the timer, Flumen shows the change and waits for your answer.
 
 The bundled helper is `flumen-mcp`. It talks to the open Flumen app on the same Mac.
 
@@ -52,6 +50,10 @@ Flumen is unsigned. macOS asks for a one-time approval.
 
 Flumen is a focus timer in the macOS menu bar. Your tasks and focus logs stay on your Mac. It is free for personal use.
 
+### Which Macs does it run on?
+
+Any Mac on macOS 13 or later, with Apple silicon or Intel.
+
 ### Where is my data stored?
 
 Tasks and focus logs stay in a SQLite database on your Mac. Flumen has no account and does not sync to the cloud.
@@ -64,9 +66,9 @@ Yes. Export your tasks and focus logs to a CSV file whenever you want.
 
 Flumen is shared without a paid Apple notarization certificate. Move Flumen.app into Applications and open it once. Then open System Settings, choose Privacy & Security, and click Open Anyway. You only do this once.
 
-### Is it free forever?
+### Is it free?
 
-Yes. Flumen is free for personal use. There is no account and no paywall.
+Yes, for personal use. There is no account and no paywall.
 
 ### Can I inspect or build the code myself?
 
@@ -77,9 +79,9 @@ Yes. The source is on GitHub under a Non-Commercial Share-Alike license.
 - GitHub: https://github.com/saranshbarua/flumen
 - Releases: https://github.com/saranshbarua/flumen/releases
 - Sponsor: https://github.com/sponsors/saranshbarua
-- Built by Saransh Barua — https://github.com/saranshbarua
+- Built by Saransh Barua, https://github.com/saranshbarua
 
 ```json
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Flumen","url":"https://useflumen.com/","image":"https://useflumen.com/assets/og-image-1200x630.png","applicationCategory":"ProductivityApplication","operatingSystem":"macOS 13 or later","author":{"@type":"Person","name":"Saransh Barua"},"description":"A local-first macOS focus timer for uninterrupted creative work. Free for personal use.","featureList":["Focus blocks","Automatic breaks","Task Shelf","Project tagging","Reports and streaks","Local SQLite storage","CSV export","Agent Access via MCP"],"downloadUrl":"https://github.com/saranshbarua/flumen/releases/latest/download/Flumen_macOS_Universal.zip","license":"https://github.com/saranshbarua/flumen/blob/main/LICENSE","offers":{"@type":"Offer","price":"0","priceCurrency":"USD","description":"Free for personal use"}}
-{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is Flumen?","acceptedAnswer":{"@type":"Answer","text":"Flumen is a focus timer in the macOS menu bar. Your tasks and focus logs stay on your Mac. It is free for personal use."}},{"@type":"Question","name":"Where is my data stored?","acceptedAnswer":{"@type":"Answer","text":"Tasks and focus logs stay in a SQLite database on your Mac. Flumen has no account and does not sync to the cloud."}},{"@type":"Question","name":"Can I export my data?","acceptedAnswer":{"@type":"Answer","text":"Yes. Export your tasks and focus logs to a CSV file whenever you want."}},{"@type":"Question","name":"Why does macOS say it can't verify the app?","acceptedAnswer":{"@type":"Answer","text":"Flumen is shared without a paid Apple notarization certificate. Move Flumen.app into Applications and open it once. Then open System Settings, choose Privacy & Security, and click Open Anyway. You only do this once."}},{"@type":"Question","name":"Is it free forever?","acceptedAnswer":{"@type":"Answer","text":"Yes. Flumen is free for personal use. There is no account and no paywall."}},{"@type":"Question","name":"Can I inspect or build the code myself?","acceptedAnswer":{"@type":"Answer","text":"Yes. The source is on GitHub under a Non-Commercial Share-Alike license."}}]}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Flumen","url":"https://useflumen.com/","image":"https://useflumen.com/assets/og-image-1200x630.png","applicationCategory":"ProductivityApplication","operatingSystem":"macOS 13 or later","author":{"@type":"Person","name":"Saransh Barua"},"description":"A macOS menu bar focus timer that keeps its data on your Mac. Free for personal use.","featureList":["Focus blocks","Automatic breaks","Task Shelf","Project tagging","Reports and streaks","Local SQLite storage","CSV export","Agent Access via MCP"],"downloadUrl":"https://github.com/saranshbarua/flumen/releases/latest/download/Flumen_macOS_Universal.zip","license":"https://github.com/saranshbarua/flumen/blob/main/LICENSE","offers":{"@type":"Offer","price":"0","priceCurrency":"USD","description":"Free for personal use"}}
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is Flumen?","acceptedAnswer":{"@type":"Answer","text":"Flumen is a focus timer in the macOS menu bar. Your tasks and focus logs stay on your Mac. It is free for personal use."}},{"@type":"Question","name":"Which Macs does it run on?","acceptedAnswer":{"@type":"Answer","text":"Any Mac on macOS 13 or later, with Apple silicon or Intel."}},{"@type":"Question","name":"Where is my data stored?","acceptedAnswer":{"@type":"Answer","text":"Tasks and focus logs stay in a SQLite database on your Mac. Flumen has no account and does not sync to the cloud."}},{"@type":"Question","name":"Can I export my data?","acceptedAnswer":{"@type":"Answer","text":"Yes. Export your tasks and focus logs to a CSV file whenever you want."}},{"@type":"Question","name":"Why does macOS say it can't verify the app?","acceptedAnswer":{"@type":"Answer","text":"Flumen is shared without a paid Apple notarization certificate. Move Flumen.app into Applications and open it once. Then open System Settings, choose Privacy & Security, and click Open Anyway. You only do this once."}},{"@type":"Question","name":"Is it free?","acceptedAnswer":{"@type":"Answer","text":"Yes, for personal use. There is no account and no paywall."}},{"@type":"Question","name":"Can I inspect or build the code myself?","acceptedAnswer":{"@type":"Answer","text":"Yes. The source is on GitHub under a Non-Commercial Share-Alike license."}}]}
 ```

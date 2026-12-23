@@ -3,6 +3,44 @@
     const $ = selector => document.querySelector(selector);
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const intro = $('#prelude');
+    // A word cut into letters loses its kerning. Give every letter the exact width it
+    // has in the whole word, so split text is set the same as plain text.
+    const split = new Set();
+    function fitLetters() {
+        const jobs = [];
+        for (const group of split) {
+            if (!group.isConnected) {
+                split.delete(group);
+                continue;
+            }
+            const letters = [...group.children];
+            const probe = document.createElement('span');
+            probe.className = 'letter-probe';
+            probe.textContent = letters.map(letter => letter.dataset.glyph ?? letter.textContent).join('');
+            jobs.push({ group, letters, probe });
+        }
+        for (const { group, probe } of jobs) group.append(probe);
+        for (const job of jobs) {
+            const text = job.probe.firstChild, range = document.createRange();
+            job.size = parseFloat(getComputedStyle(job.probe).fontSize);
+            let at = 0;
+            job.widths = job.letters.map(letter => {
+                const length = (letter.dataset.glyph ?? letter.textContent).length;
+                range.setStart(text, at);
+                range.setEnd(text, at += length);
+                return range.getBoundingClientRect();
+            }).map((box, index, all) => (all[index + 1]?.left ?? box.right) - box.left);
+        }
+        for (const { group, letters, probe, widths, size } of jobs) {
+            probe.remove();
+            if (!widths.some(Boolean)) continue; // Hidden for now. Resizing tries again.
+            letters.forEach((letter, index) => { letter.style.width = `${(widths[index] / size).toFixed(4)}em`; });
+            split.delete(group);
+        }
+    }
+    document.fonts?.ready.then(fitLetters);
+    addEventListener('resize', () => { if (split.size) fitLetters(); });
+
     // Letters rise through a mask. The headline stays one name for assistive tech.
     if (!reduced.matches) {
         const headline = $('#headline');
@@ -25,6 +63,7 @@
                     group.append(char);
                 });
                 line.append(group);
+                split.add(group);
             });
         });
         // The same masked roll as a word, played one letter at a time.
@@ -43,6 +82,7 @@
                 glyphs.forEach((glyph, index) => {
                     const slot = document.createElement('span');
                     slot.className = 'slot';
+                    slot.dataset.glyph = glyph === ' ' ? '\u00a0' : glyph;
                     slot.style.setProperty('--i', index);
                     const text = glyph === ' ' ? '\u00a0' : glyph;
                     const rest = document.createElement('span');
@@ -53,6 +93,7 @@
                     slots.append(slot);
                 });
                 if (!el.hasAttribute('aria-label')) el.setAttribute('aria-label', label);
+                split.add(slots);
                 el.replaceChild(slots, textNode);
             });
         }
@@ -128,13 +169,13 @@
             }));
         };
 
-        const titleNodes = new Set(document.querySelectorAll('#philosophy > h2, .try-copy > h2, #agents-heading, #still-question, #faq > h2, .byline > h2, .closing > h2'));
-        const proseNodes = new Set(document.querySelectorAll('#philosophy .philosophy-copy p, .try-lead, .agents-lead, .maker blockquote p'));
-        const metaNodes = new Set(document.querySelectorAll('.eyebrow, .still .breath, .still .link, .byline > .social, .maker .support, .closing-actions'));
+        const titleNodes = new Set(document.querySelectorAll('#philosophy > h2, .features-lead > h2, #agents-heading, #still-question, #faq > h2, .byline > h2, .closing > h2'));
+        const proseNodes = new Set(document.querySelectorAll('#philosophy .philosophy-copy p, .agents-lead, .maker blockquote p'));
+        const metaNodes = new Set(document.querySelectorAll('.still .breath, .still .link, .byline > .social, .maker .support, .closing-actions'));
         const trackedProse = [];
 
         // Batch all geometry reads before mutating the DOM to prevent layout thrashing.
-        const candidates = [...document.querySelectorAll('#philosophy > h2, #philosophy .philosophy-copy p, .try-copy > h2, .try-lead, .try-list li, .try-bezel, .eyebrow, #agents-heading, .agents-lead, .agent-case, .bezel-agent, #still-question, .still .breath, .still .link, #faq > h2, #faq details, .byline > h2, .byline > .social, .maker blockquote p, .maker .support, .closing > h2, .closing-actions')];
+        const candidates = [...document.querySelectorAll('#philosophy > h2, #philosophy .philosophy-copy p, .features-lead > h2, .bezel-stage, .instruments details, #agents-heading, .agents-lead, .agent-case, .bezel-agent, #still-question, .still .breath, .still .link, #faq > h2, #faq details, .byline > h2, .byline > .social, .maker blockquote p, .maker .support, .closing > h2, .closing-actions')];
         const initReveals = () => {
             const belowFold = candidates.filter(node => node.getBoundingClientRect().top >= innerHeight);
 
@@ -149,7 +190,7 @@
                     node.setAttribute('aria-label', parsedLines.join(' '));
                     const fragments = [];
                     parsedLines.forEach((text, lineIndex) => {
-                        if (lineIndex) fragments.push(document.createElement('br'));
+                        if (lineIndex) fragments.push(document.createElement('br'), document.createTextNode(' '));
                         const lineChars = text.replace(/\s+/g, '').length;
                         const lineStep = lineChars > 1 ? Math.min(24, 240 / (lineChars - 1)) : 0;
                         const lineStart = lineIndex * 130;
@@ -167,6 +208,7 @@
                                 group.append(char);
                             });
                             fragments.push(group);
+                            split.add(group);
                         });
                     });
                     node.replaceChildren(...fragments);
@@ -182,6 +224,7 @@
                 reveal.observe(node);
             });
 
+            if (document.fonts?.status !== 'loading') fitLetters();
             if (trackedProse.length) {
                 requestAnimationFrame(() => {
                     for (const node of trackedProse) {
@@ -584,51 +627,61 @@
     if (document.documentElement.classList.contains('introducing') && intro.showModal) prelude();
     document.documentElement.classList.remove('introducing');
 
-    // Interactive Agent Access scenarios and proposal buttons.
-    const agentCases = [...document.querySelectorAll('[data-agent-case]')];
-    const agentPanels = [...document.querySelectorAll('[data-agent-panel]')];
-    const agentClient = $('[data-agent-client]');
-    const agentClients = {
-        flow: 'Cursor · Connected locally',
-        history: 'Claude Code · Connected locally',
-        proposals: 'Codex · Connected locally'
-    };
-    if (agentCases.length && agentPanels.length) {
-        function selectCase(key) {
-            agentCases.forEach(tab => {
-                const active = tab.dataset.agentCase === key;
-                tab.classList.toggle('is-active', active);
-                tab.setAttribute('aria-selected', String(active));
-            });
-            agentPanels.forEach(panel => {
-                panel.classList.toggle('is-active', panel.dataset.agentPanel === key);
-            });
-            if (agentClient && agentClients[key]) agentClient.textContent = agentClients[key];
+    // Sync Inside Flumen preview stage on hover, focus, and open.
+    const instruments = $('.instruments');
+    const stageCaption = $('[data-stage-caption]');
+    const stageSlides = [...document.querySelectorAll('.stage-slide')];
+    if (instruments && stageSlides.length) {
+        const rows = [...instruments.querySelectorAll('details[data-feature]')];
+        function activateFeature(row) {
+            if (!row) return;
+            const key = row.dataset.feature;
+            rows.forEach(item => item.classList.toggle('is-previewing', item === row));
+            stageSlides.forEach(slide => slide.classList.toggle('is-active', slide.dataset.slide === key));
+            if (stageCaption && row.dataset.caption) stageCaption.textContent = row.dataset.caption;
         }
-        agentCases.forEach(tab => {
-            tab.addEventListener('click', () => {
-                selectCase(tab.dataset.agentCase);
-                cue('click');
-            });
-            tab.addEventListener('pointerenter', event => {
-                if (event.pointerType === 'mouse') selectCase(tab.dataset.agentCase);
+        rows.forEach(row => {
+            row.addEventListener('pointerenter', () => activateFeature(row));
+            row.addEventListener('focusin', () => activateFeature(row));
+            row.addEventListener('toggle', () => {
+                if (row.open) activateFeature(row);
             });
         });
-        document.querySelectorAll('[data-proposal-action]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const card = btn.closest('[data-proposal]');
-                const feedback = card?.querySelector('[data-proposal-feedback]');
-                const tag = card?.querySelector('.proposal-tag');
-                const approved = btn.dataset.proposalAction === 'approve';
-                cue('click');
-                if (feedback) {
-                    feedback.textContent = approved ? 'Approved · Applied in Flumen' : 'Declined · Nothing changed';
-                    feedback.classList.toggle('is-declined', !approved);
-                }
-                if (tag) tag.textContent = approved ? 'Approved' : 'Declined';
-            });
+        instruments.addEventListener('pointerleave', () => {
+            const current = rows.find(item => item.open) || rows[0];
+            activateFeature(current);
         });
     }
+
+    // Agent Access examples. The cards are pictures of the app, so only the tabs respond.
+    const agentCases = [...document.querySelectorAll('[data-agent-case]')];
+    const agentPanels = [...document.querySelectorAll('[data-agent-panel]')];
+    function selectCase(tab) {
+        for (const item of agentCases) {
+            const active = item === tab;
+            item.classList.toggle('is-active', active);
+            item.setAttribute('aria-selected', String(active));
+            item.tabIndex = active ? 0 : -1;
+        }
+        for (const panel of agentPanels) panel.classList.toggle('is-active', panel.dataset.agentPanel === tab.dataset.agentCase);
+    }
+    agentCases.forEach((tab, index) => {
+        tab.addEventListener('click', () => {
+            selectCase(tab);
+            cue('click');
+        });
+        tab.addEventListener('pointerenter', event => {
+            if (event.pointerType === 'mouse') selectCase(tab);
+        });
+        tab.addEventListener('keydown', event => {
+            const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+            if (!step) return;
+            event.preventDefault();
+            const next = agentCases.at((index + step) % agentCases.length);
+            selectCase(next);
+            next.focus();
+        });
+    });
 
     // Context-aware Fluid Island header via IntersectionObserver (zero scroll listeners).
     const siteHeader = $('header.dark');
@@ -643,8 +696,8 @@
             siteHeader.classList.toggle('is-stuck', stuck);
             siteHeader.classList.toggle('on-light', stuck && activeDark.size === 0);
         }
-        const heroObserver = new IntersectionObserver(([entry]) => {
-            heroVisible = entry.isIntersecting;
+        const heroObserver = new IntersectionObserver(entries => {
+            heroVisible = entries.at(-1).isIntersecting;
             syncIsland();
         }, { threshold: 0.28 });
         heroObserver.observe(heroSection);
@@ -672,7 +725,6 @@
         ring: () => cue('bell'),
         setDark: (section, dark) => setDark(section, dark)
     });
-    window.createTimer?.({ cue, track });
 
     // Play the supplied film on demand. Keep the controls outside its frame.
     const video = cinema.querySelector('video');

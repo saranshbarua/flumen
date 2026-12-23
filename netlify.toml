@@ -1,0 +1,12 @@
+# Deploy previews for the website in docs/. The live site is served by GitHub Pages.
+# There is nothing to build: the root package.json belongs to the Mac app.
+[build]
+  base = "docs"
+  publish = "."
+  command = ""
+
+# Previews should never compete with useflumen.com in search.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"

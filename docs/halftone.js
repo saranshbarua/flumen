@@ -310,8 +310,8 @@ function createHalftone(intro, hero, reduced) {
         }
         if (!reduced.matches) request();
     }
-    const observer = new IntersectionObserver(([entry]) => {
-        visible = entry.isIntersecting;
+    const observer = new IntersectionObserver(entries => {
+        visible = entries.at(-1).isIntersecting;
         if (visible) request();
     });
     observer.observe(hero);

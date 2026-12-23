@@ -256,24 +256,24 @@ function createStory({ reduced, setDark, ring }) {
     const clamp = x => Math.min(1, Math.max(0, x));
     const smooth = x => { x = clamp(x); return x * x * (3 - 2 * x); };
     const lerp = (a, b, t) => a + (b - a) * t;
+    const LENGTH = 26.36; // The film's running time in seconds.
     const FILM = 3.9, OPEN = .95, HOUR = 4.7, REST = .35;
     // The circle on the film's last frame, as a share of the frame's height.
     const MARK = { x: 0, y: .4995, r: .309 };
     // On a tall screen the camera leans in on objects and backs off for words.
-    const CROP = [[0, 1.9], [8, 1.9], [9, 1.2], [11, 1.2], [12.4, 0], [21.2, 0], [22.4, 1.25], [25.4, 1.25], [26.2, 1.6]];
-    let live = false, frame = 0, visible = false, top = 0, screen = 1, wide = 1;
-    let filmAt = 0, wanted = 0, ready = false, asked = false, lastMinute = 0, lastDraw = 0, lastKey = '';
+    const CROP = [[0, 1.9], [8, 1.9], [9, 1.2], [11, 1.2], [12.4, 0], [21.7, 0], [22.2, 1.25], [25.4, 1.25], [26.2, 1.6]];
+    let live = false, frame = 0, visible = false, screen = 1, wide = 1;
+    let filmAt = 0, second = 0, lastMinute = 0, lastDraw = 0, lastKey = '';
+
+    const player = createFilm(reel, () => film.classList.add('moving'));
 
     function measure() {
         screen = stage.clientHeight || innerHeight;
         wide = stage.clientWidth;
-        top = story.getBoundingClientRect().top + scrollY;
         story.style.height = `${(FILM + OPEN + HOUR + REST + 1) * screen}px`;
-        // Each chapter has a real address, though they share one screen.
-        for (const [name, at] of [['hour', FILM + OPEN]]) {
-            const anchor = document.getElementById(name);
-            if (anchor) anchor.style.top = `${at * screen + 2}px`;
-        }
+        // The hour has a real address, though it shares the film's screen.
+        const anchor = document.getElementById('hour');
+        if (anchor) anchor.style.top = `${(FILM + OPEN) * screen + 2}px`;
     }
     function cropAt(second) {
         const full = Math.max(1, screen / (wide * 9 / 16));
@@ -285,32 +285,6 @@ function createStory({ reduced, setDark, ring }) {
         }
         return CROP.at(-1)[1];
     }
-    // Fetch the whole clip up front: seeking a stream stutters.
-    async function load() {
-        if (asked) return;
-        asked = true;
-        try {
-            const small = wide < 720;
-            const response = await fetch(small ? reel.dataset.small : reel.dataset.src);
-            if (!response.ok) throw new Error(String(response.status));
-            reel.src = URL.createObjectURL(await response.blob());
-            reel.load();
-        } catch { /* The poster stays, and the full film still opens. */ }
-    }
-    reel.addEventListener('loadeddata', () => {
-        ready = true;
-        film.classList.add('moving');
-        // iOS paints seeks only after the element has played once.
-        reel.play().then(() => reel.pause()).catch(() => {});
-        request();
-    });
-    function seek() {
-        if (!ready || reel.seeking) return;
-        const time = Math.min(reel.duration - .04, wanted);
-        if (Math.abs(reel.currentTime - time) > .015) reel.currentTime = time;
-    }
-    reel.addEventListener('seeked', seek);
-
     function setBeats(minute, shown) {
         for (const beat of beats) {
             const from = Number(beat.dataset.from), to = Number(beat.dataset.to);
@@ -338,16 +312,17 @@ function createStory({ reduced, setDark, ring }) {
     function tick(now) {
         frame = 0;
         if (!live || !visible || document.hidden) return;
-        const at = (scrollY - top) / screen;
+        // Measured fresh each frame, so a late layout shift can't leave the film behind.
+        const at = -story.getBoundingClientRect().top / screen;
         const target = clamp(at / FILM);
         filmAt += (target - filmAt) * (Math.abs(target - filmAt) > .2 ? 1 : .24);
-        wanted = filmAt * 26.36;
-        seek();
+        second = filmAt * LENGTH;
+        player.show(filmAt);
         // The frame opens like a window until the film is the page.
         const grow = smooth((at + .62) / .72);
         const insetX = lerp(wide > 820 ? wide * .08 : 18, 0, grow), insetY = lerp(screen * .09, 0, grow);
         film.style.clipPath = `inset(${insetY}px ${insetX}px round ${lerp(26, 0, grow)}px)`;
-        const crop = cropAt(wanted);
+        const crop = cropAt(second);
         reel.style.transform = `translate(-50%, -50%) scale(${crop * lerp(1.12, 1, grow)})`;
         film.classList.toggle('open', at > .3 && at < FILM);
         const open = clamp((at - FILM) / OPEN);
@@ -378,12 +353,20 @@ function createStory({ reduced, setDark, ring }) {
     function request() {
         if (!frame && live && visible && !document.hidden) frame = requestAnimationFrame(tick);
     }
+    // Start early and in the background: the film should be here before the reader is.
+    function fetchFilm() {
+        const load = () => player.load(wide < 720 ? reel.dataset.small : reel.dataset.src);
+        if (navigator.connection?.saveData && !visible) return;
+        if (document.readyState === 'complete' || visible) load();
+        else addEventListener('load', () => setTimeout(load, 300), { once: true });
+    }
     function start() {
         live = !reduced.matches;
         story.classList.toggle('live', live);
         if (live) {
             measure();
             request();
+            fetchFilm();
             return;
         }
         // Without motion: the finished bridge, and the chapters as a list.
@@ -395,16 +378,14 @@ function createStory({ reduced, setDark, ring }) {
         clock.textContent = '60:00';
         requestAnimationFrame(() => scene.draw({ minute: 40, time: 0 }));
     }
-    new IntersectionObserver(([entry]) => {
-        visible = entry.isIntersecting;
-        if (visible) request();
-        else setDark(story, false);
+    new IntersectionObserver(entries => {
+        // A fast flick queues several entries. Only the last one is still true.
+        visible = entries.at(-1).isIntersecting;
+        if (visible) {
+            if (live) fetchFilm();
+            request();
+        } else setDark(story, false);
     }).observe(story);
-    new IntersectionObserver(([entry], self) => {
-        if (!entry.isIntersecting || !live) return;
-        load();
-        self.disconnect();
-    }, { rootMargin: '120% 0px' }).observe(story);
     let settled = 0;
     addEventListener('resize', () => {
         clearTimeout(settled);
@@ -414,9 +395,152 @@ function createStory({ reduced, setDark, ring }) {
             lastKey = '';
         }, 90);
     });
-    new ResizeObserver(() => { if (live) top = story.getBoundingClientRect().top + scrollY; }).observe(document.body);
     document.addEventListener('visibilitychange', request);
+    addEventListener('pageshow', request);
+    addEventListener('online', () => { if (live) fetchFilm(); });
     reduced.addEventListener('change', start);
     start();
     return { get live() { return live; } };
+}
+
+// The film, drawn frame by frame. Seeking a video while the page scrolls can stall,
+// and some phones refuse it. A numbered frame is always there to draw.
+// The file is written by scripts/pack-film.py: a header, then WebP frames ordered
+// coarse to fine, so the whole film can be scrubbed soon after it starts to arrive.
+function createFilm(canvas, onReady) {
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const frames = [], bitmaps = new Map(), decoding = new Set();
+    const KEEP = 18;
+    let count = 0, target = 0, heading = 1, painted = -1, loading = false, complete = false;
+
+    async function decode(blob) {
+        if (window.createImageBitmap) return createImageBitmap(blob);
+        const image = new Image();
+        image.src = URL.createObjectURL(blob);
+        try { await image.decode(); } finally { URL.revokeObjectURL(image.src); }
+        return image;
+    }
+    function nearest(list, to) {
+        let best = -1;
+        for (const n of list) if (best < 0 || Math.abs(n - to) < Math.abs(best - to)) best = n;
+        return best;
+    }
+    function held(to) {
+        for (let d = 0; d < count; d++) {
+            if (frames[to - d]) return to - d;
+            if (frames[to + d]) return to + d;
+        }
+        return -1;
+    }
+    function paint() {
+        const best = nearest(bitmaps.keys(), target);
+        if (best < 0 || best === painted) return;
+        const picture = bitmaps.get(best);
+        if (canvas.width !== picture.width) {
+            canvas.width = picture.width;
+            canvas.height = picture.height;
+        }
+        ctx.drawImage(picture, 0, 0);
+        if (painted < 0) onReady();
+        painted = best;
+    }
+    function want(n) {
+        if (n < 0 || bitmaps.has(n) || decoding.has(n) || decoding.size > 3) return;
+        decoding.add(n);
+        decode(frames[n]).then(picture => {
+            bitmaps.set(n, picture);
+            while (bitmaps.size > KEEP) {
+                let far = n;
+                for (const key of bitmaps.keys()) if (Math.abs(key - target) > Math.abs(far - target)) far = key;
+                bitmaps.get(far).close?.();
+                bitmaps.delete(far);
+            }
+        }).catch(() => {
+            // A neighbour stands in for a frame that will not decode.
+            delete frames[n];
+        }).finally(() => {
+            decoding.delete(n);
+            update();
+        });
+    }
+    function update() {
+        if (!count) return;
+        paint();
+        // The frame on screen first, then the ones the reader is heading for.
+        want(held(target));
+        for (let step = 1; step < 5; step++) {
+            const next = target + step * heading;
+            if (frames[next]) want(next);
+        }
+    }
+    async function stream(url) {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(String(response.status));
+        const reader = response.body.getReader();
+        let parts = [], waiting = 0, head = null, next = 0;
+        const join = () => {
+            const all = new Uint8Array(waiting);
+            let at = 0;
+            for (const part of parts) {
+                all.set(part, at);
+                at += part.length;
+            }
+            return all;
+        };
+        // Returns exactly `size` bytes, or null until they have arrived.
+        const take = size => {
+            if (waiting < size) return null;
+            if (parts[0].length < size) parts = [join()];
+            const bytes = parts[0].subarray(0, size);
+            parts[0] = parts[0].subarray(size);
+            if (!parts[0].length) parts.shift();
+            waiting -= size;
+            return bytes;
+        };
+        let headSize = 0;
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (value) { parts.push(value); waiting += value.length; }
+            if (!headSize) {
+                const bytes = take(4);
+                if (bytes) headSize = new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, true);
+            }
+            if (headSize && !head) {
+                const bytes = take(headSize);
+                if (bytes) {
+                    head = JSON.parse(new TextDecoder().decode(bytes));
+                    count = head.count;
+                }
+            }
+            while (head && next < head.order.length) {
+                const bytes = take(head.sizes[next]);
+                if (!bytes) break;
+                frames[head.order[next++]] ??= new Blob([bytes], { type: 'image/webp' });
+            }
+            update();
+            if (done) break;
+        }
+        if (!head || next < head.order.length) throw new Error('The film was cut short');
+    }
+    return {
+        async load(url) {
+            if (loading || complete) return;
+            loading = true;
+            for (let attempt = 0; attempt < 4 && !complete; attempt++) {
+                if (attempt) await new Promise(resolve => setTimeout(resolve, 800 * 2 ** attempt));
+                try {
+                    await stream(url);
+                    complete = true;
+                } catch { /* Keep the frames that arrived and ask again. */ }
+            }
+            loading = false;
+        },
+        show(share) {
+            if (!count) return;
+            const to = Math.round(share * (count - 1));
+            if (to !== target) heading = to > target ? 1 : -1;
+            target = to;
+            update();
+        }
+    };
 }
