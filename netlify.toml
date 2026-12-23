@@ -1,0 +1,16 @@
+# Deploy previews for the website in docs/. The live site is served by GitHub Pages.
+# There is nothing to build: the root package.json belongs to the Mac app.
+[build]
+  base = "docs"
+  publish = "."
+  command = ""
+
+# A preview shows its own link card, so it can be tested before it is live.
+[context.deploy-preview]
+  command = "sed -i -e \"s#https://useflumen.com/assets/share-card#$DEPLOY_PRIME_URL/assets/share-card#g\" -e \"/og:url/s#https://useflumen.com/#$DEPLOY_PRIME_URL/#\" index.html"
+
+# Previews should never compete with useflumen.com in search.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"

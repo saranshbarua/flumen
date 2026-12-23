@@ -3,6 +3,44 @@
     const $ = selector => document.querySelector(selector);
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const intro = $('#prelude');
+    // A word cut into letters loses its kerning. Give every letter the exact width it
+    // has in the whole word, so split text is set the same as plain text.
+    const split = new Set();
+    function fitLetters() {
+        const jobs = [];
+        for (const group of split) {
+            if (!group.isConnected) {
+                split.delete(group);
+                continue;
+            }
+            const letters = [...group.children];
+            const probe = document.createElement('span');
+            probe.className = 'letter-probe';
+            probe.textContent = letters.map(letter => letter.dataset.glyph ?? letter.textContent).join('');
+            jobs.push({ group, letters, probe });
+        }
+        for (const { group, probe } of jobs) group.append(probe);
+        for (const job of jobs) {
+            const text = job.probe.firstChild, range = document.createRange();
+            job.size = parseFloat(getComputedStyle(job.probe).fontSize);
+            let at = 0;
+            job.widths = job.letters.map(letter => {
+                const length = (letter.dataset.glyph ?? letter.textContent).length;
+                range.setStart(text, at);
+                range.setEnd(text, at += length);
+                return range.getBoundingClientRect();
+            }).map((box, index, all) => (all[index + 1]?.left ?? box.right) - box.left);
+        }
+        for (const { group, letters, probe, widths, size } of jobs) {
+            probe.remove();
+            if (!widths.some(Boolean)) continue; // Hidden for now. Resizing tries again.
+            letters.forEach((letter, index) => { letter.style.width = `${(widths[index] / size).toFixed(4)}em`; });
+            split.delete(group);
+        }
+    }
+    document.fonts?.ready.then(fitLetters);
+    addEventListener('resize', () => { if (split.size) fitLetters(); });
+
     // Letters rise through a mask. The headline stays one name for assistive tech.
     if (!reduced.matches) {
         const headline = $('#headline');
@@ -25,6 +63,7 @@
                     group.append(char);
                 });
                 line.append(group);
+                split.add(group);
             });
         });
         // The same masked roll as a word, played one letter at a time.
@@ -43,6 +82,7 @@
                 glyphs.forEach((glyph, index) => {
                     const slot = document.createElement('span');
                     slot.className = 'slot';
+                    slot.dataset.glyph = glyph === ' ' ? '\u00a0' : glyph;
                     slot.style.setProperty('--i', index);
                     const text = glyph === ' ' ? '\u00a0' : glyph;
                     const rest = document.createElement('span');
@@ -53,6 +93,7 @@
                     slots.append(slot);
                 });
                 if (!el.hasAttribute('aria-label')) el.setAttribute('aria-label', label);
+                split.add(slots);
                 el.replaceChild(slots, textNode);
             });
         }
@@ -130,11 +171,11 @@
 
         const titleNodes = new Set(document.querySelectorAll('#philosophy > h2, .features-lead > h2, #agents-heading, #still-question, #faq > h2, .byline > h2, .closing > h2'));
         const proseNodes = new Set(document.querySelectorAll('#philosophy .philosophy-copy p, .agents-lead, .maker blockquote p'));
-        const metaNodes = new Set(document.querySelectorAll('.eyebrow, .still .breath, .still .link, .byline > .social, .maker .support, .closing-actions'));
+        const metaNodes = new Set(document.querySelectorAll('.still .breath, .still .link, .byline > .social, .maker .support, .closing-actions'));
         const trackedProse = [];
 
         // Batch all geometry reads before mutating the DOM to prevent layout thrashing.
-        const candidates = [...document.querySelectorAll('#philosophy > h2, #philosophy .philosophy-copy p, .reel > *, .features-lead > h2, .bezel-stage, .instruments details, .eyebrow, #agents-heading, .agents-lead, .agent-case, .bezel-agent, #still-question, .still .breath, .still .link, #faq > h2, #faq details, .byline > h2, .byline > .social, .maker blockquote p, .maker .support, .closing > h2, .closing-actions')];
+        const candidates = [...document.querySelectorAll('#philosophy > h2, #philosophy .philosophy-copy p, .features-lead > h2, .bezel-stage, .instruments details, #agents-heading, .agents-lead, .agent-case, .bezel-agent, #still-question, .still .breath, .still .link, #faq > h2, #faq details, .byline > h2, .byline > .social, .maker blockquote p, .maker .support, .closing > h2, .closing-actions')];
         const initReveals = () => {
             const belowFold = candidates.filter(node => node.getBoundingClientRect().top >= innerHeight);
 
@@ -149,7 +190,7 @@
                     node.setAttribute('aria-label', parsedLines.join(' '));
                     const fragments = [];
                     parsedLines.forEach((text, lineIndex) => {
-                        if (lineIndex) fragments.push(document.createElement('br'));
+                        if (lineIndex) fragments.push(document.createElement('br'), document.createTextNode(' '));
                         const lineChars = text.replace(/\s+/g, '').length;
                         const lineStep = lineChars > 1 ? Math.min(24, 240 / (lineChars - 1)) : 0;
                         const lineStart = lineIndex * 130;
@@ -167,6 +208,7 @@
                                 group.append(char);
                             });
                             fragments.push(group);
+                            split.add(group);
                         });
                     });
                     node.replaceChildren(...fragments);
@@ -182,6 +224,7 @@
                 reveal.observe(node);
             });
 
+            if (document.fonts?.status !== 'loading') fitLetters();
             if (trackedProse.length) {
                 requestAnimationFrame(() => {
                     for (const node of trackedProse) {
@@ -227,7 +270,7 @@
     }
     function prepareAudio(name) {
         if (!enabled || !window.AudioContext || document.hidden) return;
-        if (name === 'message' && audio?.state !== 'running') return;
+        if ((name === 'message' || name === 'bell') && audio?.state !== 'running') return;
         try { audio ??= new AudioContext(); } catch { return; }
         if (audio.state === 'suspended' && name !== 'message') audio.resume().catch(() => {});
         return true;
@@ -250,7 +293,12 @@
             tone.start(start);
             tone.stop(start + attack + decay);
         }
-        if (name === 'open') {
+        if (name === 'bell') {
+            // One struck bowl: a fundamental, two slightly sharp partials, a long tail.
+            note(392, .06, .004, 2.6);
+            note(787, .026, .004, 1.7);
+            note(1181, .012, .003, .9);
+        } else if (name === 'open') {
             // A soft fifth opens into air, resolving just as the light fills the screen.
             note(196, .038, .32, .93);
             note(293.66, .033, .49, .79);
@@ -309,12 +357,54 @@
     for (const button of document.querySelectorAll('[data-close]')) {
         button.addEventListener('click', () => button.closest('dialog').close());
     }
+    // Flumen is a Mac app. On a phone or tablet, hand the link over instead of a ZIP.
+    const handheld = matchMedia('(hover: none) and (pointer: coarse)').matches;
+    if (handheld) {
+        document.documentElement.classList.add('handheld');
+        for (const link of document.querySelectorAll('[data-download]')) {
+            const label = [...link.childNodes].findLast(node => node.nodeType === 3 && node.textContent.trim())
+                || link.querySelector('.still-label');
+            const text = link.dataset.download === 'header' ? 'Send to Mac' : 'Send to my Mac';
+            if (label) label.textContent = ` ${text} `;
+            link.setAttribute('aria-label', text);
+        }
+    }
+    const toast = $('.toast');
+    let toastTimer;
+    function say(text) {
+        clearTimeout(toastTimer);
+        toast.textContent = text;
+        toast.classList.add('show');
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 4200);
+    }
+    async function sendToMac() {
+        const url = 'https://useflumen.com/';
+        if (navigator.share) {
+            try {
+                await navigator.share({ title: 'Flumen, a focus timer for Mac', url });
+                return;
+            } catch (error) {
+                if (error.name === 'AbortError') return;
+            }
+        }
+        try {
+            await navigator.clipboard.writeText(url);
+            say('Link copied. Paste it somewhere your Mac can see.');
+        } catch { say('Open useflumen.com on your Mac.'); }
+    }
     let downloadSource = 'unknown';
     for (const link of document.querySelectorAll('[data-download]')) {
         link.addEventListener('click', event => {
             const placement = /^(header|hero|guide|closing)$/.test(link.dataset.download)
                 ? link.dataset.download
                 : 'other';
+            if (handheld) {
+                event.preventDefault();
+                track('send_to_mac_clicked', { placement });
+                if (stillness.open) stillness.close();
+                sendToMac();
+                return;
+            }
             downloadSource = placement;
             track(`download_${placement}_clicked`, { placement });
             if (!install.showModal) {
@@ -537,9 +627,65 @@
     if (document.documentElement.classList.contains('introducing') && intro.showModal) prelude();
     document.documentElement.classList.remove('introducing');
 
-    // Sync Inside Flumen preview stage on hover, focus, and open.
+    // Scrolling drags content under a resting cursor. Only a hand that moves counts as pointing.
+    function onPoint(element, act) {
+        let over = false;
+        element.addEventListener('pointermove', event => {
+            if (over || event.pointerType !== 'mouse' || !(event.movementX || event.movementY)) return;
+            over = true;
+            act();
+        });
+        element.addEventListener('pointerleave', () => { over = false; });
+    }
+
+    // Hold a section on screen while ordinary scrolling steps through its items, then let it go.
+    // The page keeps its own scroll speed. Phones, short windows and reduced motion keep the plain layout.
+    const roomy = matchMedia('(min-width: 821px) and (min-aspect-ratio: 4/5) and (min-height: 600px) and (prefers-reduced-motion: no-preference)');
+    function createHold(section, items, step, show) {
+        const screen = section.querySelector('.hold-screen');
+        let holding = false, current = -1, frame = 0;
+        section.style.setProperty('--steps', items.length);
+        section.style.setProperty('--step', step);
+        function update() {
+            frame = 0;
+            if (!holding) return;
+            const at = -section.getBoundingClientRect().top / (screen.clientHeight * step);
+            const next = Math.min(items.length - 1, Math.max(0, Math.floor(at)));
+            items.forEach((item, index) => item.style.setProperty('--fill', Math.min(1, Math.max(0, at - index)).toFixed(3)));
+            if (next === current) return;
+            current = next;
+            show(items[next]);
+        }
+        function measure() {
+            holding = roomy.matches;
+            section.classList.toggle('holding', holding);
+            // Large text or a narrow window can outgrow one screen. Never hold what can't be seen whole.
+            const spills = box => box && box.scrollHeight > box.clientHeight + 1;
+            if (holding && (spills(screen) || spills(section.querySelector('.agent-stage')))) {
+                holding = false;
+                section.classList.remove('holding');
+            }
+            current = -1;
+            update();
+        }
+        addEventListener('scroll', () => { frame ||= requestAnimationFrame(update); }, { passive: true });
+        addEventListener('resize', measure);
+        roomy.addEventListener('change', measure);
+        document.fonts?.ready.then(measure);
+        measure();
+        return {
+            get active() { return holding; },
+            // Choosing an item moves the page to its place, so the scroll and the screen always agree.
+            go(item) {
+                const top = section.getBoundingClientRect().top + scrollY + (items.indexOf(item) + .3) * step * screen.clientHeight;
+                if (scroll) scroll.scrollTo(top, { duration: .7 });
+                else scrollTo({ top });
+            }
+        };
+    }
+
+    // Sync the app screenshots with the feature being pointed at, focused or opened.
     const instruments = $('.instruments');
-    const stageCaption = $('[data-stage-caption]');
     const stageSlides = [...document.querySelectorAll('.stage-slide')];
     if (instruments && stageSlides.length) {
         const rows = [...instruments.querySelectorAll('details[data-feature]')];
@@ -548,11 +694,20 @@
             const key = row.dataset.feature;
             rows.forEach(item => item.classList.toggle('is-previewing', item === row));
             stageSlides.forEach(slide => slide.classList.toggle('is-active', slide.dataset.slide === key));
-            if (stageCaption && row.dataset.caption) stageCaption.textContent = row.dataset.caption;
+            stageSlides[0].parentElement.dataset.tone = key;
         }
+        const hold = createHold($('#features'), rows, .32, row => {
+            row.open = true;
+            activateFeature(row);
+        });
         rows.forEach(row => {
-            row.addEventListener('pointerenter', () => activateFeature(row));
-            row.addEventListener('focusin', () => activateFeature(row));
+            onPoint(row, () => hold.active || activateFeature(row));
+            row.addEventListener('focusin', () => hold.active || activateFeature(row));
+            row.querySelector('summary').addEventListener('click', event => {
+                if (!hold.active) return;
+                event.preventDefault();
+                hold.go(row);
+            });
             row.addEventListener('toggle', () => {
                 if (row.open) activateFeature(row);
             });
@@ -563,54 +718,42 @@
         });
     }
 
-    // Interactive Agent Access scenarios and proposal buttons.
+    // Agent Access examples. The cards are pictures of the app, so only the tabs respond.
     const agentCases = [...document.querySelectorAll('[data-agent-case]')];
     const agentPanels = [...document.querySelectorAll('[data-agent-panel]')];
-    const agentClient = $('[data-agent-client]');
-    const agentClients = {
-        flow: 'Cursor · Connected locally',
-        history: 'Claude Code · Connected locally',
-        proposals: 'Codex · Connected locally'
-    };
-    if (agentCases.length && agentPanels.length) {
-        function selectCase(key) {
-            agentCases.forEach(tab => {
-                const active = tab.dataset.agentCase === key;
-                tab.classList.toggle('is-active', active);
-                tab.setAttribute('aria-selected', String(active));
-            });
-            agentPanels.forEach(panel => {
-                panel.classList.toggle('is-active', panel.dataset.agentPanel === key);
-            });
-            if (agentClient && agentClients[key]) agentClient.textContent = agentClients[key];
+    function selectCase(tab) {
+        for (const item of agentCases) {
+            const active = item === tab;
+            item.classList.toggle('is-active', active);
+            item.setAttribute('aria-selected', String(active));
+            item.tabIndex = active ? 0 : -1;
         }
-        agentCases.forEach(tab => {
-            tab.addEventListener('click', () => {
-                selectCase(tab.dataset.agentCase);
-                cue('click');
-            });
-            tab.addEventListener('pointerenter', event => {
-                if (event.pointerType === 'mouse') selectCase(tab.dataset.agentCase);
-            });
-        });
-        document.querySelectorAll('[data-proposal-action]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const card = btn.closest('[data-proposal]');
-                const feedback = card?.querySelector('[data-proposal-feedback]');
-                const tag = card?.querySelector('.proposal-tag');
-                const approved = btn.dataset.proposalAction === 'approve';
-                cue('click');
-                if (feedback) {
-                    feedback.textContent = approved ? 'Approved · Applied in Flumen' : 'Declined · Nothing changed';
-                    feedback.classList.toggle('is-declined', !approved);
-                }
-                if (tag) tag.textContent = approved ? 'Approved' : 'Declined';
-            });
-        });
+        for (const panel of agentPanels) panel.classList.toggle('is-active', panel.dataset.agentPanel === tab.dataset.agentCase);
     }
+    const agentHold = agentCases.length ? createHold($('#agents'), agentCases, .4, selectCase) : null;
+    function chooseCase(tab) {
+        if (agentHold.active) agentHold.go(tab);
+        else selectCase(tab);
+    }
+    agentCases.forEach((tab, index) => {
+        tab.addEventListener('click', () => {
+            chooseCase(tab);
+            cue('click');
+        });
+        onPoint(tab, () => agentHold.active || selectCase(tab));
+        tab.addEventListener('keydown', event => {
+            const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+            if (!step) return;
+            event.preventDefault();
+            const next = agentCases.at((index + step) % agentCases.length);
+            chooseCase(next);
+            next.focus({ preventScroll: true });
+        });
+    });
 
     // Context-aware Fluid Island header via IntersectionObserver (zero scroll listeners).
     const siteHeader = $('header.dark');
+    let setDark = () => {};
     const heroSection = $('.hero');
     const darkSections = [...document.querySelectorAll('main > .dark, footer.dark')];
     if (siteHeader && heroSection && 'IntersectionObserver' in window) {
@@ -621,8 +764,8 @@
             siteHeader.classList.toggle('is-stuck', stuck);
             siteHeader.classList.toggle('on-light', stuck && activeDark.size === 0);
         }
-        const heroObserver = new IntersectionObserver(([entry]) => {
-            heroVisible = entry.isIntersecting;
+        const heroObserver = new IntersectionObserver(entries => {
+            heroVisible = entries.at(-1).isIntersecting;
             syncIsland();
         }, { threshold: 0.28 });
         heroObserver.observe(heroSection);
@@ -634,10 +777,23 @@
             }
             syncIsland();
         }, { rootMargin: '-32px 0px -92% 0px' });
+        // The story changes from paper to night while it is pinned, so it reports for itself.
+        setDark = (section, dark) => {
+            if (dark === activeDark.has(section)) return;
+            activeDark[dark ? 'add' : 'delete'](section);
+            syncIsland();
+        };
         darkSections.forEach(section => {
             if (section !== heroSection) darkObserver.observe(section);
         });
     }
+
+    window.createDawn?.({ reduced });
+    const story = window.createStory?.({
+        reduced,
+        ring: () => cue('bell'),
+        setDark: (section, dark) => setDark(section, dark)
+    });
 
     // Play the supplied film on demand. Keep the controls outside its frame.
     const video = cinema.querySelector('video');
@@ -712,6 +868,8 @@
         if (opening || cinema.open) return;
         opening = true;
         quiet();
+        // The pinned film already fills the page. Go straight to the version with sound.
+        if (story?.live) return beginFilm();
         if (video.preload === 'none') video.preload = 'auto';
         scroll?.stop();
         document.documentElement.classList.add('holding-film');
@@ -1073,10 +1231,34 @@
         };
         dissolveFrame = requestAnimationFrame(frame);
     }
+    // The word only comes together while nobody moves. Any real movement scatters it,
+    // and the minute waits for quiet before it starts again.
+    const MINUTE = 60_000, SETTLE = 2500, CUE = 4500, BEAT = 1500;
+    const stillLetters = [...stillness.querySelectorAll('.composition span')];
+    const settleText = handheld ? 'Put it down. Stay still for one minute.' : 'Let go of the mouse. Stay still for one minute.';
+    let testPhase = 'closed', testStarted = 0, testTries = 0, settleTimer = 0, cueTimer = 0;
+    let gathering = [], drift = 0, lastPoint = null, lastDrift = 0, wakeLock = null;
+
+    // A phone that dims halfway through would end the minute by itself.
+    async function keepAwake() {
+        try {
+            const lock = await navigator.wakeLock?.request('screen');
+            if (testPhase === 'closed' || testPhase === 'done') lock?.release();
+            else wakeLock = lock;
+        } catch { /* The minute still works without it. */ }
+    }
+    function letSleep() {
+        wakeLock?.release().catch(() => {});
+        wakeLock = null;
+    }
     function resetTest() {
         clearTimeout(testTimeout);
+        clearTimeout(settleTimer);
+        clearTimeout(cueTimer);
         clearGrain();
-        stillness.classList.remove('developing', 'done');
+        gathering.forEach(animation => animation.cancel());
+        gathering = [];
+        stillness.classList.remove('alone', 'done');
         if (stillResult) {
             stillResult.hidden = true;
             stillResult.setAttribute('aria-hidden', 'true');
@@ -1086,49 +1268,133 @@
             stillDownload.hidden = true;
         }
     }
+    function closeTest() {
+        testPhase = 'closed';
+        resetTest();
+        letSleep();
+    }
+    function settle() {
+        testPhase = 'settling';
+        clearTimeout(settleTimer);
+        settleTimer = setTimeout(beginMinute, SETTLE);
+    }
+    function beginMinute() {
+        testPhase = 'still';
+        testTries++;
+        testStarted = performance.now();
+        drift = 0;
+        gathering.forEach(animation => animation.cancel());
+        gathering = reduced.matches ? [] : stillLetters.map(letter => letter.animate(
+            [{}, { translate: '0 0', opacity: 1 }],
+            { duration: MINUTE, easing: 'cubic-bezier(.39,.18,.61,.82)', fill: 'forwards' }
+        ));
+        cueTimer = setTimeout(() => stillness.classList.add('alone'), CUE);
+        testTimeout = setTimeout(completeTest, MINUTE);
+        if (!wakeLock || wakeLock.released) keepAwake();
+    }
+    function breakMinute(what) {
+        const seconds = Math.floor((performance.now() - testStarted) / 1000);
+        clearTimeout(testTimeout);
+        clearTimeout(cueTimer);
+        const from = stillLetters.map(letter => {
+            const { translate, opacity } = getComputedStyle(letter);
+            return { translate, opacity };
+        });
+        gathering.forEach(animation => animation.cancel());
+        gathering = reduced.matches ? [] : stillLetters.map((letter, index) => letter.animate(
+            [from[index], {}],
+            { duration: 900, delay: index * 22, easing: 'cubic-bezier(.3,1.35,.5,1)', fill: 'backwards' }
+        ));
+        stillness.classList.remove('alone');
+        const when = seconds < 1 ? '' : ` after ${seconds} second${seconds === 1 ? '' : 's'}`;
+        testText.textContent = `You ${what}${when}. Stay still and it starts again.`;
+        settle();
+    }
+    function disturb(what = 'moved') {
+        if (testPhase === 'still') breakMinute(what);
+        else if (testPhase === 'settling') settle();
+    }
+    // A bumped desk is not a wandering hand: only travel that adds up counts.
+    function travelled(distance) {
+        const now = performance.now();
+        if (now - lastDrift > 500) drift = 0;
+        lastDrift = now;
+        drift += distance;
+        if (drift < 18) return;
+        drift = 0;
+        disturb();
+    }
     function completeTest() {
         if (document.hidden || !stillness.open) return;
-        testTimeout = null;
+        testPhase = 'done';
+        letSleep();
         stillness.classList.add('done');
-        testText.textContent = 'Stay here for sixty unbroken seconds.';
+        gathering.forEach(animation => animation.cancel());
+        gathering = [];
+        cue('bell');
+        const nth = ['', '', ' on your second try', ' on your third try', ' on your fourth try', ' on your fifth try'][testTries] ?? ` after ${testTries} tries`;
+        stillResult.textContent = `Sixty unbroken seconds${nth}. Imagine twenty-five minutes like that.`;
         stillResult.hidden = false;
         track('stillness_test_completed');
-        if (reduced.matches) {
+        document.querySelector('#stillness-minute .breath')?.classList.add('kept');
+        const again = document.querySelector('[data-still-label]');
+        if (again) again.textContent = 'You sat still for a minute. Go again';
+        // Let the finished word stand alone for a moment before it gives way.
+        dissolveTimer = setTimeout(() => {
+            stillness.classList.remove('alone');
+            if (!reduced.matches) return dissolveStill();
             stillness.classList.add('shed');
-            stillResult?.removeAttribute('aria-hidden');
+            stillResult.removeAttribute('aria-hidden');
             showDownload();
             revealLabel();
-            return;
-        }
-        dissolveStill();
+        }, BEAT);
     }
-    function startTest(message) {
+    function openTest(opener) {
+        testTries = 0;
+        lastPoint = null;
         resetTest();
-        testText.textContent = message;
-        if (stillResult) stillResult.hidden = false;
-        if (stillDownload) {
-            stillDownload.hidden = false;
-            stillDownload.tabIndex = -1;
-            stillDownload.setAttribute('aria-hidden', 'true');
+        testText.textContent = settleText;
+        show(stillness);
+        if (!reduced.matches) {
+            // The one-minute circle opens until it is the whole screen.
+            const source = (opener.closest('.still')?.querySelector('.breath') || opener);
+            const box = source.getBoundingClientRect();
+            const x = box.left + box.width / 2, y = box.top + box.height / 2;
+            const small = source.matches('.breath') ? box.width / 2 : 0;
+            const full = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+            stillness.animate([
+                { clipPath: `circle(${small}px at ${x}px ${y}px)`, ...(small && { backgroundColor: getComputedStyle(source).backgroundColor }) },
+                { clipPath: `circle(${full}px at ${x}px ${y}px)` }
+            ], { duration: 950, easing: 'cubic-bezier(.7,0,.2,1)' });
+            stillness.querySelectorAll('.composition, .still-foot, .close').forEach(part => part.animate(
+                [{ opacity: 0 }, { opacity: 0, offset: .45 }, {}], { duration: 1500, easing: 'ease-out' }
+            ));
         }
-        stillness.classList.add('developing');
-        testTimeout = setTimeout(completeTest, 60_000);
+        settle();
     }
     for (const opener of document.querySelectorAll('[data-open="stillness"]')) {
-        opener.addEventListener('click', () => {
-            show(stillness);
-            startTest('Stay here for sixty unbroken seconds.');
-        });
+        opener.addEventListener('click', () => openTest(opener));
     }
-    stillness.addEventListener('close', resetTest);
+    stillness.addEventListener('pointermove', event => {
+        const { clientX: x, clientY: y } = event;
+        if (lastPoint) travelled(Math.hypot(x - lastPoint.x, y - lastPoint.y));
+        lastPoint = { x, y };
+    });
+    stillness.addEventListener('pointerdown', () => disturb());
+    stillness.addEventListener('wheel', event => travelled(Math.abs(event.deltaX) + Math.abs(event.deltaY)), { passive: true });
+    stillness.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') disturb();
+    });
+    stillness.addEventListener('close', closeTest);
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
             cancel();
             quiet();
             if (cinema.open) video.pause();
-            if (stillness.open && testTimeout) resetTest();
-        } else if (stillness.open && testTimeout) {
-            startTest('You left the tab. The minute starts over.');
+            if (testPhase === 'still') breakMinute('left');
+            clearTimeout(settleTimer);
+        } else if (testPhase === 'settling') {
+            settle();
         }
     });
 

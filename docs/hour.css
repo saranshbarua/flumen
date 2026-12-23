@@ -1,0 +1,202 @@
+/* The film and the block: one pinned screen, driven by scroll. */
+.story { position: relative; background: var(--ink); }
+.story-anchor { position: absolute; top: 0; left: 0; }
+.story-stage {
+    position: relative;
+    overflow: hidden;
+    color: var(--white);
+    background: var(--ink);
+}
+.story.live .story-stage {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100lvh;
+    background: var(--white);
+}
+.story.live .story-stage.night { background: #000; }
+#film {
+    position: relative;
+    display: block;
+    aspect-ratio: 16 / 9;
+    max-height: 100svh;
+    width: 100%;
+    overflow: hidden;
+    background: #f3efe6;
+    color: var(--white);
+}
+/* Only the button opens the film, so the page doesn't act like one giant link. */
+.story.live #film { position: absolute; inset: 0; aspect-ratio: auto; max-height: none; pointer-events: none; }
+.story.live #film.open .film-play { pointer-events: auto; }
+.film-poster { width: 100%; height: 100%; object-fit: cover; }
+.film-reel {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    transform: translate(-50%, -50%);
+    visibility: hidden;
+}
+#film.moving .film-reel { visibility: visible; }
+#film.moving .film-poster { visibility: hidden; }
+.film-play {
+    position: absolute;
+    right: max(var(--edge), 24px);
+    bottom: clamp(20px, 4vh, 40px);
+    display: inline-flex;
+    align-items: center;
+    gap: .7em;
+    min-height: 46px;
+    padding: 0 1.25em;
+    border-radius: 100vw;
+    background: rgba(9, 10, 12, .82);
+    font-size: 15px;
+    font-weight: 530;
+    letter-spacing: -.01em;
+    transition: opacity .35s var(--ease), background-color .2s var(--ease), color .2s var(--ease);
+}
+.story.live .film-play { bottom: calc(100lvh - 100svh + clamp(20px, 4vh, 40px)); opacity: 0; }
+.story.live #film.open .film-play, #film:focus-visible .film-play { opacity: 1; }
+#film svg { width: 10px; height: 12px; color: inherit; translate: none; }
+.film-time { color: #b9b9be; font-variant-numeric: tabular-nums; }
+#film:focus-visible { outline-offset: -6px; }
+@media (hover: hover) { .film-play:hover { background: var(--red); color: var(--ink); } .film-play:hover .film-time { color: inherit; } }
+
+#hour-canvas { display: block; width: 100%; height: min(70svh, 60vw); }
+.story.live #hour-canvas { position: absolute; inset: 0; height: 100%; visibility: hidden; pointer-events: none; }
+.hour-face { position: relative; padding: 32px var(--edge) 72px; }
+.story.live .hour-face {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 0 var(--edge) calc(100lvh - 100svh + clamp(22px, 4svh, 44px));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 27rem);
+    column-gap: 5vw;
+    align-items: end;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .5s var(--ease);
+}
+.story.live .hour-face.on { opacity: 1; }
+.story.live .hour-face.on :is(button, a) { pointer-events: auto; }
+.story.live .hour-face:not(.on) { visibility: hidden; }
+.hour-clock h2 {
+    font-size: clamp(1.05rem, 1.35vw, 1.6rem);
+    font-weight: 530;
+    letter-spacing: -.02em;
+    line-height: 1.3;
+}
+.hour-clock p {
+    font-size: min(17vw, 29svh);
+    font-weight: 460;
+    line-height: .86;
+    letter-spacing: -.03em;
+    margin-left: -.045em;
+    font-variant-numeric: tabular-nums;
+}
+.story:not(.live) .hour-clock p, .story:not(.live) .hour-tools, .story:not(.live) .thought { display: none; }
+.hour-beats h3 { font-size: clamp(1.7rem, 2.5vw, 3.1rem); font-weight: 480; line-height: 1.06; }
+.hour-beats p { margin-top: .7em; color: #d6d4cf; font-size: clamp(1rem, 1.18vw, 1.4rem); line-height: 1.5; text-wrap: pretty; }
+.story:not(.live) .hour-beats { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 40px 32px; margin-top: 32px; }
+.story.live .hour-beats { display: grid; align-items: end; padding-bottom: 14px; }
+.story.live .hour-beats > div {
+    grid-area: 1 / 1;
+    opacity: 0;
+    visibility: hidden;
+    translate: 0 26px;
+    transition: opacity .3s var(--ease), translate .6s var(--ease), visibility 0s .3s;
+}
+.story.live .hour-beats > .past { translate: 0 -18px; }
+.story.live .hour-beats > .on { opacity: 1; visibility: visible; translate: 0 0; transition-delay: .12s, .12s, 0s; }
+.hour-tools {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 26px;
+    margin-top: clamp(8px, 1.6svh, 18px);
+    font-size: 14px;
+    font-weight: 500;
+}
+.hour-tools .story-skip { margin-left: auto; }
+.hour-tools svg { width: 1.05em; }
+.shelf-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .7em;
+    min-height: 34px;
+    padding: 0 7px 0 14px;
+    border-radius: 100vw;
+    background: #17171a;
+    color: #c9c9cf;
+    transition: color .3s var(--ease), background-color .3s var(--ease);
+}
+.shelf-pill b { height: 22px; min-width: 22px; border-radius: 11px; overflow: hidden; background: #2b2b30; text-align: center; font-weight: 600; font-size: 12px; transition: background-color .3s var(--ease), color .3s var(--ease); }
+.shelf-pill i { display: block; font-style: normal; line-height: 22px; transition: transform .45s var(--ease); }
+.shelf-pill.full { color: var(--white); }
+.shelf-pill.full b { background: var(--red); color: var(--ink); }
+.shelf-pill.full i { transform: translateY(-22px); }
+.thought {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: max-content;
+    max-width: calc(100vw - 48px);
+    padding: 14px 20px 15px;
+    border-radius: 18px;
+    background: var(--white);
+    color: var(--ink);
+    font-size: clamp(1rem, 1.25vw, 1.35rem);
+    font-weight: 500;
+    letter-spacing: -.025em;
+    line-height: 1.35;
+    opacity: 0;
+    pointer-events: none;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .45);
+    will-change: transform;
+}
+.thought span { display: block; font-size: 13px; letter-spacing: 0; color: #66676c; }
+
+/* After the hour, a real minute. */
+.still.dark { padding-block: clamp(110px, 20vh, 220px); }
+.still.dark { gap: clamp(44px, 6.5vh, 72px); }
+.still.dark h2 { max-width: 15em; font-size: clamp(1.9rem, 4vw, 4.6rem); }
+.still.dark .breath {
+    width: clamp(132px, 13vw, 190px);
+    height: clamp(132px, 13vw, 190px);
+    color: var(--ink);
+    background: var(--white);
+    font-size: clamp(1.5rem, 2vw, 2.1rem);
+    box-shadow: 0 0 90px rgba(170, 196, 255, .22);
+}
+.still.dark .breath::after { inset: -14px; border-color: rgba(255, 255, 255, .34); }
+/* The minute was kept, so the circle stays lit. */
+.still.dark .breath.kept { background: var(--red); box-shadow: 0 0 110px rgba(255, 95, 87, .34); }
+@media (hover: hover) { .still.dark .breath:hover { background: var(--red); color: var(--ink); } }
+
+.toast { position: fixed; z-index: 9; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); translate: -50% 0; width: max-content; max-width: calc(100vw - 32px); padding: 13px 20px; border-radius: 22px; background: var(--white); color: var(--ink); font-size: 15px; font-weight: 520; box-shadow: 0 0 0 1px #0002, 0 14px 40px #0006; opacity: 0; visibility: hidden; transition: opacity .3s var(--ease), visibility 0s .3s; }
+.toast.show { opacity: 1; visibility: visible; transition-delay: 0s; }
+html:not(.handheld) .touch-only, html.handheld .not-touch { display: none; }
+.handheld .fine a { display: none; }
+.handheld .cta .primary > svg { display: none; }
+.handheld .tools [data-download] svg { rotate: -135deg; }
+/* Small text links keep their size and gain a thumb-sized target. */
+.fine a, .social a { position: relative; }
+.fine a::before, .social a::before { content: ""; position: absolute; inset: -14px -8px; }
+
+@media (max-width: 820px), (max-aspect-ratio: 4/5) {
+    /* The same framing as the film's first frame on a tall screen. */
+    .story.live .film-poster { position: absolute; top: 50%; left: 50%; width: 190%; max-width: none; height: auto; translate: -50% -50%; }
+    .story.live .hour-face { grid-template-columns: minmax(0, 1fr); row-gap: 16px; }
+    .hour-clock p { font-size: min(29vw, 19svh); }
+    .story.live .hour-beats { min-height: 8.8rem; align-items: start; padding-bottom: 0; }
+    .hour-tools { gap: 16px; margin-top: 0; }
+    #philosophy h2 br { display: none; }
+    .film-play { right: auto; left: 50%; translate: -50% 0; }
+}
+@media (max-width: 600px) { .hour-tools [data-sound] { font-size: 14px; } }
+@media (max-height: 540px) and (orientation: landscape) {
+    .hour-clock p { font-size: 24svh; }
+    .hour-beats h3 { font-size: 1.3rem; }
+    .hour-beats p { font-size: .9rem; }
+}
