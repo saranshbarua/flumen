@@ -781,7 +781,7 @@ h1 .char { display: inline-block; margin: 0; }
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(180deg, rgba(0,0,0,.08) 0%, rgba(0,0,0,.18) 55%, rgba(0,0,0,.62) 100%);
+    background: linear-gradient(180deg, rgba(0,0,0,.08) 0%, rgba(0,0,0,.18) 55%, rgba(0,0,0,.76) 100%);
     pointer-events: none;
     transition: opacity .35s var(--ease);
 }
