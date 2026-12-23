@@ -5,6 +5,10 @@
   publish = "."
   command = ""
 
+# A preview shows its own link card, so it can be tested before it is live.
+[context.deploy-preview]
+  command = "sed -i -e \"s#https://useflumen.com/assets/share-card#$DEPLOY_PRIME_URL/assets/share-card#g\" -e \"/og:url/s#https://useflumen.com/#$DEPLOY_PRIME_URL/#\" index.html"
+
 # Previews should never compete with useflumen.com in search.
 [[headers]]
   for = "/*"
