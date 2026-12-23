@@ -1086,16 +1086,17 @@ kbd { font: 550 1.02em system-ui, sans-serif; white-space: nowrap; }
     letter-spacing: -.055em;
 }
 .composition span:last-child { color: var(--red); }
+/* Scattered until someone keeps still. The script gathers the letters over the minute. */
+#stillness .composition span { translate: 0 var(--drift); opacity: .12; }
+#stillness.done .composition span { translate: 0 0; opacity: 1; }
+#stillness :is(.still-cue, .close) { transition: opacity 1.4s linear; }
+#stillness.alone { cursor: none; }
+#stillness.alone :is(.still-cue, .close) { opacity: 0; }
+#stillness.alone .close { pointer-events: none; }
 .composition span:nth-child(odd) { --drift: -16svh; }
 .composition span:nth-child(even) { --drift: 19svh; }
 .composition span:nth-child(3n) { --drift: -5svh; }
-.developing .composition span { animation: arrive 60s cubic-bezier(.39,.18,.61,.82) both; }
-.done .composition span { animation: none; translate: 0 0; opacity: 1; }
 #stillness.shed .composition { visibility: hidden; }
-@keyframes arrive {
-    from { translate: 0 var(--drift); opacity: .12; }
-    to { translate: 0 0; opacity: 1; }
-}
 #still-grain {
     position: absolute;
     z-index: 1;
@@ -1120,15 +1121,7 @@ kbd { font: 550 1.02em system-ui, sans-serif; white-space: nowrap; }
     text-align: center;
     text-wrap: pretty;
 }
-.done .still-cue {
-    pointer-events: none;
-    opacity: 0;
-    animation: cue-exit .7s var(--ease) forwards;
-}
-@keyframes cue-exit {
-    from { opacity: 1; translate: 0 0; }
-    to { opacity: 0; translate: 0 2.75rem; }
-}
+#stillness.done .still-cue { opacity: 0; }
 .still-result {
     position: fixed;
     z-index: 2;
@@ -1372,5 +1365,6 @@ footer nav { flex-wrap: wrap; }
     :root { scroll-behavior: auto; }
     body *, body *::before, body *::after { transition: none !important; animation: none !important; }
     .still-download .char { translate: 0 0; }
+    #stillness .composition span { translate: 0 0; opacity: 1; }
     .primary:hover, .dark .primary:hover { background: #6b1311; color: var(--white); }
 }

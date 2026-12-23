@@ -170,6 +170,8 @@
     box-shadow: 0 0 90px rgba(170, 196, 255, .22);
 }
 .still.dark .breath::after { inset: -14px; border-color: rgba(255, 255, 255, .34); }
+/* The minute was kept, so the circle stays lit. */
+.still.dark .breath.kept { background: var(--red); box-shadow: 0 0 110px rgba(255, 95, 87, .34); }
 @media (hover: hover) { .still.dark .breath:hover { background: var(--red); color: var(--ink); } }
 
 .toast { position: fixed; z-index: 9; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); translate: -50% 0; width: max-content; max-width: calc(100vw - 32px); padding: 13px 20px; border-radius: 22px; background: var(--white); color: var(--ink); font-size: 15px; font-weight: 520; box-shadow: 0 0 0 1px #0002, 0 14px 40px #0006; opacity: 0; visibility: hidden; transition: opacity .3s var(--ease), visibility 0s .3s; }

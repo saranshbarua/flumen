@@ -1231,10 +1231,34 @@
         };
         dissolveFrame = requestAnimationFrame(frame);
     }
+    // The word only comes together while nobody moves. Any real movement scatters it,
+    // and the minute waits for quiet before it starts again.
+    const MINUTE = 60_000, SETTLE = 2500, CUE = 4500, BEAT = 1500;
+    const stillLetters = [...stillness.querySelectorAll('.composition span')];
+    const settleText = handheld ? 'Put it down. Stay still for one minute.' : 'Let go of the mouse. Stay still for one minute.';
+    let testPhase = 'closed', testStarted = 0, testTries = 0, settleTimer = 0, cueTimer = 0;
+    let gathering = [], drift = 0, lastPoint = null, lastDrift = 0, wakeLock = null;
+
+    // A phone that dims halfway through would end the minute by itself.
+    async function keepAwake() {
+        try {
+            const lock = await navigator.wakeLock?.request('screen');
+            if (testPhase === 'closed' || testPhase === 'done') lock?.release();
+            else wakeLock = lock;
+        } catch { /* The minute still works without it. */ }
+    }
+    function letSleep() {
+        wakeLock?.release().catch(() => {});
+        wakeLock = null;
+    }
     function resetTest() {
         clearTimeout(testTimeout);
+        clearTimeout(settleTimer);
+        clearTimeout(cueTimer);
         clearGrain();
-        stillness.classList.remove('developing', 'done');
+        gathering.forEach(animation => animation.cancel());
+        gathering = [];
+        stillness.classList.remove('alone', 'done');
         if (stillResult) {
             stillResult.hidden = true;
             stillResult.setAttribute('aria-hidden', 'true');
@@ -1244,49 +1268,133 @@
             stillDownload.hidden = true;
         }
     }
+    function closeTest() {
+        testPhase = 'closed';
+        resetTest();
+        letSleep();
+    }
+    function settle() {
+        testPhase = 'settling';
+        clearTimeout(settleTimer);
+        settleTimer = setTimeout(beginMinute, SETTLE);
+    }
+    function beginMinute() {
+        testPhase = 'still';
+        testTries++;
+        testStarted = performance.now();
+        drift = 0;
+        gathering.forEach(animation => animation.cancel());
+        gathering = reduced.matches ? [] : stillLetters.map(letter => letter.animate(
+            [{}, { translate: '0 0', opacity: 1 }],
+            { duration: MINUTE, easing: 'cubic-bezier(.39,.18,.61,.82)', fill: 'forwards' }
+        ));
+        cueTimer = setTimeout(() => stillness.classList.add('alone'), CUE);
+        testTimeout = setTimeout(completeTest, MINUTE);
+        if (!wakeLock || wakeLock.released) keepAwake();
+    }
+    function breakMinute(what) {
+        const seconds = Math.floor((performance.now() - testStarted) / 1000);
+        clearTimeout(testTimeout);
+        clearTimeout(cueTimer);
+        const from = stillLetters.map(letter => {
+            const { translate, opacity } = getComputedStyle(letter);
+            return { translate, opacity };
+        });
+        gathering.forEach(animation => animation.cancel());
+        gathering = reduced.matches ? [] : stillLetters.map((letter, index) => letter.animate(
+            [from[index], {}],
+            { duration: 900, delay: index * 22, easing: 'cubic-bezier(.3,1.35,.5,1)', fill: 'backwards' }
+        ));
+        stillness.classList.remove('alone');
+        const when = seconds < 1 ? '' : ` after ${seconds} second${seconds === 1 ? '' : 's'}`;
+        testText.textContent = `You ${what}${when}. Stay still and it starts again.`;
+        settle();
+    }
+    function disturb(what = 'moved') {
+        if (testPhase === 'still') breakMinute(what);
+        else if (testPhase === 'settling') settle();
+    }
+    // A bumped desk is not a wandering hand: only travel that adds up counts.
+    function travelled(distance) {
+        const now = performance.now();
+        if (now - lastDrift > 500) drift = 0;
+        lastDrift = now;
+        drift += distance;
+        if (drift < 18) return;
+        drift = 0;
+        disturb();
+    }
     function completeTest() {
         if (document.hidden || !stillness.open) return;
-        testTimeout = null;
+        testPhase = 'done';
+        letSleep();
         stillness.classList.add('done');
-        testText.textContent = 'Stay here for sixty unbroken seconds.';
+        gathering.forEach(animation => animation.cancel());
+        gathering = [];
+        cue('bell');
+        const nth = ['', '', ' on your second try', ' on your third try', ' on your fourth try', ' on your fifth try'][testTries] ?? ` after ${testTries} tries`;
+        stillResult.textContent = `Sixty unbroken seconds${nth}. Imagine twenty-five minutes like that.`;
         stillResult.hidden = false;
         track('stillness_test_completed');
-        if (reduced.matches) {
+        document.querySelector('#stillness-minute .breath')?.classList.add('kept');
+        const again = document.querySelector('[data-still-label]');
+        if (again) again.textContent = 'You sat still for a minute. Go again';
+        // Let the finished word stand alone for a moment before it gives way.
+        dissolveTimer = setTimeout(() => {
+            stillness.classList.remove('alone');
+            if (!reduced.matches) return dissolveStill();
             stillness.classList.add('shed');
-            stillResult?.removeAttribute('aria-hidden');
+            stillResult.removeAttribute('aria-hidden');
             showDownload();
             revealLabel();
-            return;
-        }
-        dissolveStill();
+        }, BEAT);
     }
-    function startTest(message) {
+    function openTest(opener) {
+        testTries = 0;
+        lastPoint = null;
         resetTest();
-        testText.textContent = message;
-        if (stillResult) stillResult.hidden = false;
-        if (stillDownload) {
-            stillDownload.hidden = false;
-            stillDownload.tabIndex = -1;
-            stillDownload.setAttribute('aria-hidden', 'true');
+        testText.textContent = settleText;
+        show(stillness);
+        if (!reduced.matches) {
+            // The one-minute circle opens until it is the whole screen.
+            const source = (opener.closest('.still')?.querySelector('.breath') || opener);
+            const box = source.getBoundingClientRect();
+            const x = box.left + box.width / 2, y = box.top + box.height / 2;
+            const small = source.matches('.breath') ? box.width / 2 : 0;
+            const full = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+            stillness.animate([
+                { clipPath: `circle(${small}px at ${x}px ${y}px)`, ...(small && { backgroundColor: getComputedStyle(source).backgroundColor }) },
+                { clipPath: `circle(${full}px at ${x}px ${y}px)` }
+            ], { duration: 950, easing: 'cubic-bezier(.7,0,.2,1)' });
+            stillness.querySelectorAll('.composition, .still-foot, .close').forEach(part => part.animate(
+                [{ opacity: 0 }, { opacity: 0, offset: .45 }, {}], { duration: 1500, easing: 'ease-out' }
+            ));
         }
-        stillness.classList.add('developing');
-        testTimeout = setTimeout(completeTest, 60_000);
+        settle();
     }
     for (const opener of document.querySelectorAll('[data-open="stillness"]')) {
-        opener.addEventListener('click', () => {
-            show(stillness);
-            startTest('Stay here for sixty unbroken seconds.');
-        });
+        opener.addEventListener('click', () => openTest(opener));
     }
-    stillness.addEventListener('close', resetTest);
+    stillness.addEventListener('pointermove', event => {
+        const { clientX: x, clientY: y } = event;
+        if (lastPoint) travelled(Math.hypot(x - lastPoint.x, y - lastPoint.y));
+        lastPoint = { x, y };
+    });
+    stillness.addEventListener('pointerdown', () => disturb());
+    stillness.addEventListener('wheel', event => travelled(Math.abs(event.deltaX) + Math.abs(event.deltaY)), { passive: true });
+    stillness.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') disturb();
+    });
+    stillness.addEventListener('close', closeTest);
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
             cancel();
             quiet();
             if (cinema.open) video.pause();
-            if (stillness.open && testTimeout) resetTest();
-        } else if (stillness.open && testTimeout) {
-            startTest('You left the tab. The minute starts over.');
+            if (testPhase === 'still') breakMinute('left');
+            clearTimeout(settleTimer);
+        } else if (testPhase === 'settling') {
+            settle();
         }
     });
 
