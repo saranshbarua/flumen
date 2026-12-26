@@ -6,10 +6,7 @@
 
 A minimalist focus timer for macOS, free for personal use. Lives in your menu bar and stays out of your way.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-hero-dark.png">
-  <img alt="Flumen: a focus timer with an analogue soul" src="docs/assets/readme-hero-light.png" width="800">
-</picture>
+<img alt="Flumen: Make time to make. The Flumen timer window counts down a focus block on a red halftone background." src="docs/assets/readme-cover.webp" width="1000">
 
 ---
 
