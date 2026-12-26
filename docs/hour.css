@@ -22,7 +22,7 @@
     max-height: 100svh;
     width: 100%;
     overflow: hidden;
-    background: #f3efe6;
+    background: #f6f1ea;
     color: var(--white);
 }
 /* Only the button opens the film, so the page doesn't act like one giant link. */
@@ -31,11 +31,9 @@
 .film-poster { width: 100%; height: 100%; object-fit: cover; }
 .film-reel {
     position: absolute;
-    top: 50%;
-    left: 50%;
+    inset: 0;
     width: 100%;
-    aspect-ratio: 16 / 9;
-    transform: translate(-50%, -50%);
+    height: 100%;
     visibility: hidden;
 }
 #film.moving .film-reel { visibility: visible; }

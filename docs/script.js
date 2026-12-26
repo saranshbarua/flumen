@@ -119,6 +119,7 @@
             event.preventDefault();
             const target = $(link.hash);
             if (location.hash !== link.hash) history.pushState(null, '', link.hash);
+            story?.pass();
             scroll.scrollTo(target, { onComplete() {
                 target.tabIndex = -1;
                 target.focus({ preventScroll: true });

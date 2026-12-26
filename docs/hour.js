@@ -293,14 +293,34 @@ function createStory({ reduced, setDark, ring }) {
     const clamp = x => Math.min(1, Math.max(0, x));
     const smooth = x => { x = clamp(x); return x * x * (3 - 2 * x); };
     const lerp = (a, b, t) => a + (b - a) * t;
-    const LENGTH = 26.36; // The film's running time in seconds.
-    const FILM = 3.5, OPEN = .8, BLOCK = 3.1, REST = .25;
+    // The film in stretches: the frame each ends on, the scroll it takes in screens, and the
+    // fewest seconds it may play in. Its three lines get the most of both, so a fast flick
+    // can't skip them. The frames come from scripts/pack-film.py.
+    const PARTS = [
+        { to: 0, screens: .25, least: .5, line: true },  // Everything we have ever made
+        { to: 154, screens: 1, least: 1 },
+        { to: 194, screens: .28, least: .4 },
+        { to: 200, screens: .5, least: .9, line: true }, // took human focus.
+        { to: 244, screens: .28, least: .4 },
+        { to: 379, screens: .68, least: 1 },
+        { to: 423, screens: .28, least: .4 },
+        { to: 437, screens: .5, least: .9, line: true }, // Claim yours.
+        { to: 469, screens: .22, least: .35 }
+    ];
+    let from = 0, begin = 0;
+    for (const part of PARTS) {
+        Object.assign(part, { from, begin, end: begin + part.screens });
+        from = part.to;
+        begin = part.end;
+    }
+    const FILM = begin, OPEN = .8, BLOCK = 3.1, REST = .25;
+    const PACE = [...PARTS, { end: FILM + OPEN, screens: OPEN, least: .5 }, { end: FILM + OPEN + BLOCK, screens: BLOCK, least: 2.6, line: true }];
     // The circle on the film's last frame, as a share of the frame's height.
     const MARK = { x: 0, y: .4995, r: .309 };
     // On a tall screen the camera leans in on objects and backs off for words.
     const CROP = [[0, 1.9], [8, 1.9], [9, 1.2], [11, 1.2], [12.4, 0], [21.7, 0], [22.2, 1.25], [25.4, 1.25], [26.2, 1.6]];
     let live = false, frame = 0, visible = false, screen = 1, wide = 1;
-    let filmAt = 0, second = 0, lastMinute = 0, lastDraw = 0, lastKey = '';
+    let head = null, was = 0, stillFor = 0, free = false, lastTick = 0, lastMinute = 0, lastDraw = 0, lastKey = '';
 
     const player = createFilm(reel, reel.dataset, () => film.classList.add('moving'));
 
@@ -321,6 +341,51 @@ function createStory({ reduced, setDark, ring }) {
             if (second <= to) return lerp(a || full, b || full, smooth((second - from) / (to - from)));
         }
         return CROP.at(-1)[1];
+    }
+    function frameAt(at) {
+        const part = PARTS.find(part => at <= part.end) ?? PARTS.at(-1);
+        return lerp(part.from, part.to, clamp((at - part.begin) / part.screens));
+    }
+    // The nearest place where the film shows one whole picture.
+    function restAt(at) {
+        const part = PARTS.find(part => at <= part.end);
+        if (!part || part.line) return at;
+        let best = at, gap = Infinity;
+        for (const stop of player.stops) {
+            if (stop < part.from || stop > part.to) continue;
+            const place = part.begin + part.screens * (stop - part.from) / (part.to - part.from);
+            if (Math.abs(place - at) < gap) {
+                gap = Math.abs(place - at);
+                best = place;
+            }
+        }
+        return best;
+    }
+    // The scene follows the scroll, but keeps its own feet. It never outruns its own lines,
+    // and when the reader stops it glides on to a whole picture. The page itself scrolls freely.
+    function follow(place, dt) {
+        const goal = Math.min(FILM + OPEN + BLOCK, Math.max(0, place));
+        const moved = Math.abs(place - was);
+        was = place;
+        stillFor = moved < .04 * dt + .0002 ? stillFor + dt : 0;
+        const still = stillFor > .12;
+        if (still) free = false;
+        // Arriving by a link, a reload or from below: be there already.
+        if (head === null || free || moved > 2.5) return head = goal;
+        const gap = (still ? restAt(goal) : goal) - head;
+        let step = gap * (1 - Math.exp(-dt / (still ? .13 : .05)));
+        if (step <= 0) return head += step;
+        const hurry = goal - head > .8;
+        for (const part of PACE) {
+            if (head >= part.end - 1e-6) continue;
+            const rate = part.screens / part.least * (hurry ? part.line ? 1.2 : 2.5 : 1);
+            const go = Math.min(step, rate * dt, part.end - head);
+            head += go;
+            step -= go;
+            dt -= go / rate;
+            if (step < 1e-6 || dt < 1e-6) break;
+        }
+        return head;
     }
     function setBeats(minute, shown) {
         for (const beat of beats) {
@@ -351,17 +416,16 @@ function createStory({ reduced, setDark, ring }) {
         frame = 0;
         if (!live || !visible || document.hidden) return;
         // Measured fresh each frame, so a late layout shift can't leave the film behind.
-        const at = -story.getBoundingClientRect().top / screen;
-        const target = clamp(at / FILM);
-        filmAt += (target - filmAt) * (Math.abs(target - filmAt) > .2 ? 1 : .24);
-        second = filmAt * LENGTH;
-        player.show(filmAt);
+        const place = -story.getBoundingClientRect().top / screen;
+        const at = follow(place, Math.min(.1, (now - lastTick) / 1000));
+        lastTick = now;
         // The frame opens like a window until the film is the page.
-        const grow = smooth((at + .62) / .72);
+        const grow = smooth((place + .62) / .72);
         const insetX = lerp(wide > 820 ? wide * .08 : 18, 0, grow), insetY = lerp(screen * .09, 0, grow);
         film.style.clipPath = `inset(${insetY}px ${insetX}px round ${lerp(26, 0, grow)}px)`;
-        const crop = cropAt(second);
-        reel.style.transform = `translate(-50%, -50%) scale(${crop * lerp(1.12, 1, grow)})`;
+        const shot = frameAt(at);
+        const crop = cropAt(player.time(Math.round(shot)));
+        player.show(shot, wide, screen, crop * lerp(1.12, 1, grow));
         film.classList.toggle('open', at > .3 && at < FILM);
         const open = clamp((at - FILM) / OPEN);
         const minute = clamp((at - FILM - OPEN) / BLOCK) * 60;
@@ -393,7 +457,7 @@ function createStory({ reduced, setDark, ring }) {
     }
     // Start early and in the background: the film should be here before the reader is.
     function fetchFilm() {
-        const load = () => player.load(wide * Math.min(devicePixelRatio || 1, 2) > 1700 ? 'large' : 'medium');
+        const load = () => player.load(wide / screen <= .62 ? 'tall' : wide * Math.min(devicePixelRatio || 1, 2) > 1700 ? 'large' : 'medium');
         if (navigator.connection?.saveData && !visible) return;
         if (document.readyState === 'complete' || visible) load();
         else addEventListener('load', () => setTimeout(load, 300), { once: true });
@@ -422,14 +486,19 @@ function createStory({ reduced, setDark, ring }) {
         if (visible) {
             if (live) fetchFilm();
             request();
-        } else setDark(story, false);
+        } else {
+            setDark(story, false);
+            head = null;
+        }
     }).observe(story);
     let settled = 0;
     addEventListener('resize', () => {
         clearTimeout(settled);
         settled = setTimeout(() => {
-            if (live) measure();
-            else scene.draw({ minute: 40, time: 0 });
+            if (live) {
+                measure();
+                fetchFilm(); // A turned phone needs the other cut.
+            } else scene.draw({ minute: 40, time: 0 });
             lastKey = '';
         }, 90);
     });
@@ -438,7 +507,11 @@ function createStory({ reduced, setDark, ring }) {
     addEventListener('online', () => { if (live) fetchFilm(); });
     reduced.addEventListener('change', start);
     start();
-    return { get live() { return live; } };
+    return {
+        get live() { return live; },
+        // A link is on its way past. Keep up with it instead of playing everything between.
+        pass() { free = true; stillFor = 0; }
+    };
 }
 
 // The film, drawn frame by frame. Seeking a video while the page scrolls can stall,
@@ -447,9 +520,12 @@ function createStory({ reduced, setDark, ring }) {
 // coarse to fine, so the whole film can be scrubbed soon after it starts to arrive.
 function createFilm(canvas, sources, onReady) {
     const ctx = canvas.getContext('2d', { alpha: false });
-    const frames = [], bitmaps = new Map(), decoding = new Set();
-    let rest = [], asked = 0, movedAt = 0;
-    let count = 0, target = 0, heading = 1, painted = -1, loading = false, complete = false;
+    let paper = getComputedStyle(canvas.parentElement).backgroundColor, matched = false;
+    let frames = [], bitmaps = new Map(), decoding = new Set();
+    let film = { stops: [], time: [] }, count = 0;
+    let target = 0, heading = 1, pace = 1, painted = -1, key = '', ready = false;
+    let wide = 1, high = 1, crop = 1;
+    let size = '', run = 0, loading = false, complete = false;
 
     // One small gray square, to ask whether this browser reads AVIF.
     const AVIF = 'data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAASEAAAATAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAAAQAAAAEAAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAAbbWRhdAoGGAz/2wCAMgkfAAAAWAAAQAU=';
@@ -468,11 +544,6 @@ function createFilm(canvas, sources, onReady) {
         try { await image.decode(); } finally { URL.revokeObjectURL(image.src); }
         return image;
     }
-    function nearest(list, to) {
-        let best = -1;
-        for (const n of list) if (best < 0 || Math.abs(n - to) < Math.abs(best - to)) best = n;
-        return best;
-    }
     function held(to) {
         for (let d = 0; d < count; d++) {
             if (frames[to - d]) return to - d;
@@ -480,48 +551,70 @@ function createFilm(canvas, sources, onReady) {
         }
         return -1;
     }
+    // Decoders differ by a shade. Take the paper from the film itself, so its edge never shows.
+    function matchPaper(picture) {
+        const dot = document.createElement('canvas');
+        dot.width = dot.height = 1;
+        const pen = dot.getContext('2d');
+        pen.drawImage(picture, 4, 4, 1, 1, 0, 0, 1, 1);
+        paper = `rgb(${[...pen.getImageData(0, 0, 1, 1).data].slice(0, 3).join(' ')})`;
+        canvas.parentElement.style.backgroundColor = paper;
+        matched = true;
+    }
+    // The canvas matches the screen, so a frame is only ever scaled once.
     function paint() {
-        const best = nearest(bitmaps.keys(), target);
-        if (best < 0 || best === painted) return;
-        const picture = bitmaps.get(best);
-        if (canvas.width !== picture.width) {
-            canvas.width = picture.width;
-            canvas.height = picture.height;
+        let best = -1;
+        for (const n of bitmaps.keys()) if (best < 0 || Math.abs(n - target) < Math.abs(best - target)) best = n;
+        if (best < 0) return;
+        const density = Math.min(devicePixelRatio || 1, 3, Math.sqrt(5000000 / (wide * high)));
+        const w = Math.round(wide * density), h = Math.round(high * density);
+        const next = `${w} ${h} ${crop.toFixed(4)}`;
+        if (best === painted && next === key) return;
+        if (canvas.width !== w || canvas.height !== h) {
+            canvas.width = w;
+            canvas.height = h;
         }
-        ctx.drawImage(picture, 0, 0);
-        if (painted < 0) onReady();
+        if (!matched && best <= film.stops[24]) matchPaper(bitmaps.get(best)); // An object on bare paper
+        ctx.fillStyle = paper;
+        ctx.fillRect(0, 0, w, h);
+        ctx.imageSmoothingQuality = 'high';
+        const across = w * crop * (film.view?.[best] ?? 1), down = w * crop * 9 / 16;
+        ctx.drawImage(bitmaps.get(best), (w - across) / 2, (h - down) / 2, across, down);
         painted = best;
+        key = next;
+        if (!ready) onReady();
+        ready = true;
     }
     function want(n) {
-        if (n < 0 || bitmaps.has(n) || decoding.has(n) || decoding.size > 3) return;
-        decoding.add(n);
-        decode(frames[n]).then(picture => {
-            bitmaps.set(n, picture);
-            while (bitmaps.size > (picture.width > 2000 ? 12 : 18)) {
+        if (!frames[n] || bitmaps.has(n) || decoding.has(n) || decoding.size > 3) return;
+        const pending = decoding, pictures = bitmaps, blobs = frames;
+        pending.add(n);
+        decode(blobs[n]).then(picture => {
+            if (pictures !== bitmaps) return picture.close?.();
+            pictures.set(n, picture);
+            while (pictures.size > (picture.width > 2000 ? 12 : 18)) {
                 let far = n;
-                for (const key of bitmaps.keys()) if (Math.abs(key - target) > Math.abs(far - target)) far = key;
-                bitmaps.get(far).close?.();
-                bitmaps.delete(far);
+                for (const other of pictures.keys()) if (Math.abs(other - target) > Math.abs(far - target)) far = other;
+                pictures.get(far).close?.();
+                pictures.delete(far);
             }
         }).catch(() => {
             // A neighbour stands in for a frame that will not decode.
-            delete frames[n];
+            delete blobs[n];
         }).finally(() => {
-            decoding.delete(n);
-            update();
+            pending.delete(n);
+            if (pictures === bitmaps) update();
         });
     }
     function update() {
         if (!count) return;
         paint();
-        // The frame on screen first, then the ones the reader is heading for.
+        // The frame on screen first, then the ones the reader is heading for. At speed, skip some.
         want(held(target));
-        for (let step = 1; step < 5; step++) {
-            const next = target + step * heading;
-            if (frames[next]) want(next);
-        }
+        const stride = Math.max(1, Math.round(pace));
+        for (let step = 1; step < 6; step++) want(target + step * stride * heading);
     }
-    async function stream(url) {
+    async function stream(url, mine) {
         const response = await fetch(url);
         if (!response.ok) throw new Error(String(response.status));
         const reader = response.body.getReader();
@@ -548,6 +641,7 @@ function createFilm(canvas, sources, onReady) {
         let headSize = 0;
         for (;;) {
             const { done, value } = await reader.read();
+            if (mine !== run) return reader.cancel();
             if (value) { parts.push(value); waiting += value.length; }
             if (!headSize) {
                 const bytes = take(4);
@@ -557,8 +651,15 @@ function createFilm(canvas, sources, onReady) {
                 const bytes = take(headSize);
                 if (bytes) {
                     head = JSON.parse(new TextDecoder().decode(bytes));
+                    if (film.url !== url) {
+                        for (const picture of bitmaps.values()) picture.close?.();
+                        frames = [];
+                        bitmaps = new Map();
+                        decoding = new Set();
+                        painted = -1;
+                    }
+                    film = { ...head, url };
                     count = head.count;
-                    rest = head.rest;
                 }
             }
             while (head && next < head.order.length) {
@@ -572,30 +673,30 @@ function createFilm(canvas, sources, onReady) {
         if (!head || next < head.order.length) throw new Error('The film was cut short');
     }
     return {
-        async load(size) {
-            if (loading || complete) return;
+        async load(wanted) {
+            if (wanted === size && (loading || complete)) return;
+            size = wanted;
+            const mine = ++run;
             loading = true;
+            complete = false;
             const url = await readsAvif() ? sources[size] : sources.fallback;
-            for (let attempt = 0; attempt < 4 && !complete; attempt++) {
+            for (let attempt = 0; attempt < 4 && !complete && mine === run; attempt++) {
                 if (attempt) await new Promise(resolve => setTimeout(resolve, 800 * 2 ** attempt));
                 try {
-                    await stream(url);
-                    complete = true;
+                    await stream(url, mine);
+                    if (mine === run) complete = true;
                 } catch { /* Keep the frames that arrived and ask again. */ }
             }
-            loading = false;
+            if (mine === run) loading = false;
         },
-        show(share) {
-            if (!count) return;
-            const now = performance.now();
-            const at = Math.round(share * (count - 1));
-            if (at !== asked) {
-                asked = at;
-                movedAt = now;
-            }
-            // Come to rest on a whole object, never on two halfway through a fade.
-            const calm = now - movedAt > 110 ? nearest(rest, at) : -1;
-            const to = calm >= 0 && Math.abs(calm - at) < 4 ? calm : at;
+        get stops() { return film.stops; },
+        time: frame => film.time[frame] ?? 0,
+        show(frame, w, h, scale) {
+            wide = w;
+            high = h;
+            crop = scale;
+            const to = Math.round(frame);
+            pace = pace * .8 + Math.abs(to - target) * .2;
             if (to !== target) heading = to > target ? 1 : -1;
             target = to;
             update();
